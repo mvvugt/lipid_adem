@@ -24,6 +24,8 @@ class Paths:
     LOGS: Path = HERE / "logs"
     OUTPUT: Path = HERE / "results" / "output"
     FIGURES: Path = HERE / "results" / "figures"
+    # committed overview tables (carrier counts)
+    TABLES: Path = HERE / "tables"
     # subdir of figure `--out-dir` for figures not in `FigureNames.MAIN_FIGURES`
     FIGURES_SENSITIVITY: str = "sensitivity"
     # marvel result stores: old per-gene, new per run
@@ -441,6 +443,8 @@ class RunlogOrder:
     GWAS_CAT_PREP: int = 10
     FILTER_GWAS_CAT: int = 20
     BURDEN_EXPOSURE: int = 22
+    UKB_CARRIER_COUNTS: int = 23
+    CARRIER_COUNTS_PTV_AM: int = 24
     MARVEL_RESULTS_TABLE: int = 25
     COMPARE_MARVEL_RUNS: int = 27
     MERGE_ASSOCIATIONS: int = 30
@@ -1314,6 +1318,18 @@ class FileNames:
     # listed and read sites and the carriers of the burden runs
     BURDEN_EXPOSURE_SUMMARY: Path = (
         Paths.OUTPUT / "burden_exposure_summary.tsv.gz"
+    )
+    # UKB carrier counts per main burden mask (ukb_carrier_counts.py;
+    # AoU counterpart: tables/aou_ptv_am_carrier_counts.tsv)
+    UKB_CARRIER_COUNTS: Path = Paths.TABLES / "ukb_carrier_counts.tsv"
+    # AoU carrier counts for PTV and AM (aou-tools aggregate, committed)
+    AOU_PTV_AM_CARRIER_COUNTS: Path = (
+        Paths.TABLES / "aou_ptv_am_carrier_counts.tsv"
+    )
+    # AoU and UKB side by side for am / ptv / am+ptv
+    # (combine_carrier_counts.py)
+    CARRIER_COUNTS_PTV_AM: Path = (
+        Paths.TABLES / "aou_ukb_ptv_am_carrier_counts.tsv"
     )
     # burden masks as a long variant list for new marvel (one row per
     # site and mask, category `VariantListColumns.MASK`; `{suffix}` ""

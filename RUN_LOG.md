@@ -1456,51 +1456,6 @@ Output:
 - last run: 2026-11-11 22:48:06
 - commit: `b030d0d` (dirty)
 
-Δ vs previous run (was `25d4593` (dirty)):
-```diff
-@@ -1,6 +1,6 @@
--[info]  2026-11-11 22:14:18 config: /home/mvanvugt/software/var_annot/fn5_reruns/configs/lip_ac_rescue.toml
-+[info]  2026-11-11 22:47:59 config: /home/mvanvugt/projects/lipid_adem/config/var_annot.toml
- [info]  2026-11-11 22:47:59 Reading ClinVar export /home/mvanvugt/projects/lipid_adem/data/raw/clinvar_variants.tsv
--[info]  2026-11-11 22:14:20 ClinVar: 313818 rows read, 14606 kept after classification and condition filters
-+[info]  2026-11-11 22:48:01 ClinVar: 313818 rows read, 9922 kept after classification and condition filters
- [info]  2026-11-11 22:48:01 ClinVar APOB: 3 rows dropped (blank_assembly)
- [info]  2026-11-11 22:48:01 ClinVar: review stars from ac_review_status
- [info]  2026-11-11 22:48:01 ClinVar ANGPTL3: 23 rows dropped (no_vcf_coordinates)
-@@ -12,7 +12,33 @@
- [info]  2026-11-11 22:48:01 ClinVar NPC1L1: 24 rows dropped (no_vcf_coordinates)
- [info]  2026-11-11 22:48:01 ClinVar PCSK9: 13 rows dropped (no_vcf_coordinates)
- [info]  2026-11-11 22:48:01 ClinVar PPARA: 82 rows dropped (no_vcf_coordinates)
--[warn]  2026-11-11 22:14:20 ClinVar: 80 kept rows are 'Conflicting classifications of pathogenicity' overall with a 0-star condition record (rcv_review_status); min_review_stars uses ac_review_status in ac mode (1 star for Conflicting), so use classification_column = "rcv_classification" with min_review_stars = 1 to drop them
--[info]  2026-11-11 22:14:20 ClinVar: 2136 rows, 391 unique variants
--[info]  2026-11-11 22:14:20 normalisation: unchanged=2136
--[info]  2026-11-11 22:14:20 Wrote 2136 rows to /home/mvanvugt/projects/lipid_adem/data/processed/fn5_reruns/lip_ac_rescue.tsv.gz
-+[info]  2026-11-11 22:48:01 ClinVar: 1680 rows, 336 unique variants
-+[info]  2026-11-11 22:48:01 Reading VEP TSV /home/mvanvugt/projects/lipid_adem/data/temp/vep_lipid_gene_csq.tsv.gz
-+[info]  2026-11-11 22:48:01 VEP: 79163 variant x transcript rows read
-+[info]  2026-11-11 22:48:01 VEP: 16068 rows pass transcript rule canonical
-+[info]  2026-11-11 22:48:01 VEP set PTV: 527 rows
-+[info]  2026-11-11 22:48:01 Reading AlphaMissense /projects/0/aus20644/data/resources/annotations/AlphaMissense_hg38.sorted.tsv.bgz
-+[info]  2026-11-11 22:48:01 AM CETP: 439 sites kept (UniProt P11597)
-+[info]  2026-11-11 22:48:01 AM HMGCR: 2623 sites kept (UniProt P04035)
-+[info]  2026-11-11 22:48:02 AM NPC1L1: 2507 sites kept (UniProt Q9UHC9)
-+[info]  2026-11-11 22:48:02 AM PCSK9: 737 sites kept (UniProt Q8NBP7)
-+[info]  2026-11-11 22:48:02 AM ANGPTL3: 493 sites kept (UniProt Q9Y5C1)
-+[info]  2026-11-11 22:48:02 AM PPARA: 1543 sites kept (UniProt Q07869)
-+[info]  2026-11-11 22:48:02 AM APOA1: 536 sites kept (UniProt P02647)
-+[info]  2026-11-11 22:48:02 AM APOB: 2952 sites kept (UniProt P04114)
-+[info]  2026-11-11 22:48:02 AM: 11830 rows (likely_pathogenic)
-+[info]  2026-11-11 22:48:02 Reading GoFcards /projects/0/aus20644/data/resources/annotations/gofcards_hg38.tsv.bgz
-+[info]  2026-11-11 22:48:02 GoF CETP: 1 reports
-+[info]  2026-11-11 22:48:02 GoF HMGCR: 0 reports
-+[info]  2026-11-11 22:48:02 GoF NPC1L1: 0 reports
-+[info]  2026-11-11 22:48:02 GoF PCSK9: 46 reports
-+[info]  2026-11-11 22:48:02 GoF ANGPTL3: 0 reports
-+[info]  2026-11-11 22:48:02 GoF PPARA: 0 reports
-+[info]  2026-11-11 22:48:02 GoF APOA1: 1 reports
-... 7 more line(s) omitted
-```
-
 Output:
 ```text
 [info]  2026-11-11 22:47:59 config: /home/mvanvugt/projects/lipid_adem/config/var_annot.toml
@@ -1564,6 +1519,31 @@ Output:
 [info]  2026-11-11 19:21:22 lipid_burden_fb_all_apoe.variants.tsv.gz: 1077 of 9135 sites read (found, swapped)
 [warn]  2026-11-11 19:21:47 lipid_burden_fb_all_apoe: no site read for PCSK9_clinvar_fb, PCSK9_clinvar_directed_fb
 [info]  2026-11-11 19:21:47 wrote 167 rows to /gpfs/home6/mvanvugt/projects/lipid_adem/results/output/burden_exposure_summary.tsv.gz
+
+```
+
+## [23] ukb_carrier_counts (`ukb_carrier_counts.py`)
+- first run: 2026-11-24 10:06:08
+- last run: 2026-11-24 10:57:11
+- commit: `4e2448a` (dirty)
+
+Output:
+```text
+[stage] 2026-11-24 10:57:11 UKB carrier counts
+[info]  2026-11-24 10:57:11 masked 8 counts below 20
+[info]  2026-11-24 10:57:11 wrote 84 masks to /Users/marionvanvugt/Documents/work.nosync/projects/lipid_adem/tables/ukb_carrier_counts.tsv
+
+```
+
+## [24] combine_carrier_counts (`combine_carrier_counts.py`)
+- first run: 2026-11-24 10:44:56
+- last run: 2026-11-24 10:57:35
+- commit: `4e2448a` (dirty)
+
+Output:
+```text
+[stage] 2026-11-24 10:57:35 AoU + UKB carrier counts (am / ptv / am+ptv)
+[info]  2026-11-24 10:57:35 wrote 24 rows to /Users/marionvanvugt/Documents/work.nosync/projects/lipid_adem/tables/aou_ukb_ptv_am_carrier_counts.tsv
 
 ```
 

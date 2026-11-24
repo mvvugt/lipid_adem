@@ -330,6 +330,13 @@ sbatch --partition=rome --cpus-per-task=1 --mem=8G --time=01:00:00          \
     --wrap "mamba run --no-capture-output -n prot_misc \
         python ${ROOT}/src/burden_exposure.py --summary"
 
+# [local] UKB carrier counts per main burden mask from the burden summary
+# (tables/ukb_carrier_counts.tsv; AoU: aou_ptv_am_carrier_counts.tsv)
+run_mamba var_annot "${ROOT}"/src/ukb_carrier_counts.py
+# [local] AoU + UKB carrier counts side by side for am / ptv / am+ptv
+# (tables/aou_ukb_ptv_am_carrier_counts.tsv)
+run_mamba var_annot "${ROOT}"/src/combine_carrier_counts.py
+
 # [snellius] after all final runs of MARVEL_RUNS (per variant + burden):
 # copy each <prefix>.results.tsv.gz to results/marvel/<prefix>_results.tsv.gz
 # and list them in marvel_results.tsv; then rerun MERGE and INTERMEDIATE
