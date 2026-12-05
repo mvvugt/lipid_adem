@@ -1,0 +1,15 @@
+# aou-concepts search spec for lipid_adem: HDL-C, LDL-C, TG, AD.
+# Draft, NOT validated: review the generated draft before aou-phenotype.
+phenotype	vocabulary	domain	pattern	code	match	note
+HDL_C	LOINC	measurement	cholesterol in hdl			HDL-C by name
+HDL_C	LOINC	measurement		2085-9	exact	HDL-C [Mass/volume] serum/plasma
+LDL_C	LOINC	measurement	cholesterol in ldl			LDL-C by name
+LDL_C	LOINC	measurement		13457-7	exact	LDL-C calculated
+LDL_C	LOINC	measurement		18262-6	exact	LDL-C direct
+LDL_C	LOINC	measurement		2089-1	exact	LDL-C [Mass/volume] serum/plasma
+TG	LOINC	measurement	^triglyceride \[(mass|moles)/volume\]			TG by name
+TG	LOINC	measurement		2571-8	exact	TG [Mass/volume] serum/plasma
+AD	SNOMED	condition	alzheimer			AD by name
+AD	SNOMED	condition		26929004	descendants	Alzheimer's disease
+AD	ICD10CM	condition		G30	prefix	Alzheimer's disease
+AD	ICD9CM	condition		331.0	exact	Alzheimer's disease
