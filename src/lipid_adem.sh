@@ -169,6 +169,19 @@ submit_marvel_runs() {
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # VARIANT ANNOTATION
 
+# var_annot from the gene list only (as rv_gen): ClinVar P/LP (RCV, no
+# condition filter; overall VUS/B/LB dropped), PTV (canonical, LOFTEE HC),
+# AM likely_pathogenic, GoFCards. Settings and paths:
+# src/annotation_constants.py; output
+# data/processed/lipid_varannot_variants.tsv.gz (+ var_annot side files)
+# [local] query ClinVar for the genes (clinvar-build env)
+"${ROOT}"/src/annotate_variants.sh -s clinvar -v
+# [snellius] VEP extract (SLURM job, waits) and annotation, all sources;
+# copy data/raw/clinvar_varannot_export.tsv.gz to Snellius first
+"${ROOT}"/src/annotate_variants.sh -s vep,annotate -v
+
+# Previous annotation (data/processed/lipid_annotated_variants.tsv.gz), kept
+# for the comparison in docs/carrier_counts_rerun.md:
 # [snellius] VEP/LOFTEE consequences per gene, region read from the
 # indexed per-chromosome VEP VCFs (-p pattern with {chrom})
 LOF_DIR="/projects/0/aus20644/data/ukbiobank/genetics/b38/lof"
@@ -202,20 +215,10 @@ run_mamba biomed-api "${ROOT}"/src/combine_variants.py
 
 ### All of Us
 
-# TODO create variables for AoU workspace etc
-# obtain carriers
-aou-tools carriers
-
-# aggregate
-aou-tools aggregate \
-	-i ~/repos/lipid_adem/data/processed/lipid_annotated_variants.tsv.gz  \
-	-o ~/workspace/dataproc-staging-arrhythmia/lqts/run1                  \
-	--ref-col a1 --alt-col a2 --label column                              \
-	--combine loftee,alphamissense -v
-
-zcat ~/workspace/dataproc-staging-arrhythmarvel/lqts/run1.lipids.aggregate_summary.tsv.gz | \
-	awk 'NR==1 || $5 >20 {print}' | grep -e source -e am -e ptv |                       \
-	grep -v clinvar > "$PROJECT}"/tables/aou_ptv_am_carrier_counts.tsv
+# [workbench] carriers, aggregate (all sources + every combination) and
+# overviews: see the CARRIERS section of src/aou_phenotypes.sh
+# (src/run_overview.sh). Raw files stay in the workspace mirror, masked
+# overviews go to the repo (data/processed/aou_carriers/).
 
 ### UK Biobank
 

@@ -59,7 +59,7 @@ _LOG = logging.getLogger(PROG_NAME)
 _STATUS_SUFFIX = "_status"
 EXCLUDED_OUTCOMES = frozenset({"CV_DEATH"})
 # am, ptv and am + ptv categories of aou-aggregate (full match)
-DEFAULT_CATEGORIES: tuple[str, ...] = (".*_am", ".*_ptv", ".*_am_ptv")
+DEFAULT_CATEGORIES: tuple[str, ...] = ("[^_]+_am", "[^_]+_ptv", "[^_]+_am_ptv")
 _PERSON_DTYPES: dict[str, str] = {
     "person_id": "int64", "has_whole_genome_variant": "object",
 }

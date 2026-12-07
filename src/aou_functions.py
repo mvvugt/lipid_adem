@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-Helpers shared by the AoU QC scripts (``aou_measurements_qc.py``,
-``aou_events.py``): TSV reading, small-count masking, quantile cells,
-atomic writes and the CLI runner.
+Helpers shared by the AoU scripts (``aou_measurements_qc.py``,
+``aou_events.py``, ``aou_carrier_events.py``, ``carrier_overview.py``,
+``variant_carriers.py``): TSV reading, small-count masking, quantile
+cells, atomic writes and the CLI runner.
 
 Pandas only (``gs://`` paths need ``gcsfs``). Copy this file next to the
 scripts on Workbench: they import it from their own directory.
@@ -18,6 +19,7 @@ import argparse
 import logging
 import os
 import sys
+import tempfile
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
@@ -33,6 +35,14 @@ except ImportError:  # pragma: no cover
 
 _LOG = logging.getLogger("aou_functions")
 MIN_COUNT = 20  # AoU dissemination policy: no counts 1-19
+# label of a count of 1-19, and of a value a hidden count follows from
+PRIMARY_LABEL = f"<{MIN_COUNT}"
+SECONDARY_LABEL = "masked"
+# aou-aggregate columns and file names (carrier_overview, variant_carriers)
+SOURCES_COL = "sources"
+CARRIERS_COL = "n_carriers"
+SOURCE_SEP = ","  # between the sources of one source set
+VARIANTS_SUFFIX = "aggregate_variants.tsv.gz"
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -104,6 +114,29 @@ def mask_count(n: int, min_count: int = MIN_COUNT) -> str:
     """
     n = int(n)
     return f"<{min_count}" if 0 < n < min_count else str(n)
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+def is_small(value: int | float | str, absolute: bool = False) -> bool:
+    """Return whether a participant count must be hidden (1-19).
+
+    Parameters
+    ----------
+    value : `int`, `float` or `str`
+        A count, or the difference of two counts.
+    absolute : `bool`, optional, default: `False`
+        Test the absolute value, so a difference of -1 to -19 is hidden
+        too.
+
+    Returns
+    -------
+    small : `bool`
+        True if the (absolute) value is from 1 to ``MIN_COUNT - 1``.
+    """
+    number = int(float(value))
+    if absolute:
+        number = abs(number)
+    return 0 < number < MIN_COUNT
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -187,6 +220,37 @@ def write_table(table: pd.DataFrame, path: str) -> None:
     table.to_csv(temp, sep="\t", index=False, compression=compression)
     os.replace(temp, target)
     _LOG.info("wrote %d rows to %s", len(table), target)
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+def write_all(tables: dict[Path, pd.DataFrame]) -> None:
+    """Write gzipped TSVs to temp files, then move them all in place.
+
+    All or nothing: if one table fails, no table is moved in place and the
+    temp files are removed. Local paths only.
+
+    Parameters
+    ----------
+    tables : `dict` [`pathlib.Path`, `pd.DataFrame`]
+        Target path per table; directories are created.
+    """
+    staged: dict[Path, Path] = {}
+    try:
+        for path, table in tables.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            handle, temp = tempfile.mkstemp(
+                dir=path.parent, prefix=f".{path.name}_", suffix="_partial")
+            os.close(handle)
+            staged[path] = Path(temp)
+            table.to_csv(temp, sep="\t", index=False, compression="gzip")
+    except BaseException:
+        for temp in staged.values():
+            temp.unlink(missing_ok=True)
+        raise
+    for path, temp in staged.items():
+        os.chmod(temp, 0o644)
+        os.replace(temp, path)
+        _LOG.info("wrote %d rows to %s", len(tables[path]), path)
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

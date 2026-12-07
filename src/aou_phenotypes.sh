@@ -7,6 +7,9 @@ Manual run of AoU phenotype definitions and extraction.
 
 USAGE: $(basename "$0") [-r REPO] [-w WB_DIR] [-t TMP_DIR] [-v]
 
+WB_DIR mirrors the repo layout for sensitive data (person-level files);
+only masked tables go to REPO.
+
 EOF
 )
 
@@ -19,8 +22,8 @@ EOF
 . shflags
 
 DEFINE_string 'repo' "$HOME/repos/lipid_adem" 'Repo directory of the project' 'r'
-DEFINE_string 'wb_dir' '.' \
-    'Project directory on workbench (mirror of repo, for sensitive data)' 'w'
+DEFINE_string 'wb_dir' "${HOME}/workspace/workspace-bucket/lipid_adem" \
+    'Project dir on workbench (repo mirror, for sensitive data)' 'w'
 DEFINE_string 'tmp_dir' '' \
     'Override base dir for temporary working dir' 't'
 DEFINE_boolean 'verbose' false 'Print more output' 'v'
@@ -70,7 +73,10 @@ trap '_combined_exit_trap' EXIT
 # CHECKS
 
 check_dir_readable "${REPO}"
-# TODO if not yet done, create mirror of repo
+# mirror the repo's directories (not hidden ones) in WB_DIR, if not yet done
+while IFS= read -r dir; do
+    mkdir -p "${WB_DIR}/${dir}"
+done < <(cd "${REPO}" && find . -type d -not -path '*/.*')
 mkdir -p "${OUTPUT}"
 check_dir_writable "${OUTPUT}"
 log_info "using repo directory: ${REPO}"
@@ -123,10 +129,22 @@ python "${REPO}"/src/aou_measurements_inspect.py                               \
     --measurements "${WORKING_DIR}"/data/raw/aou_pheno.measurements.tsv.gz     \
     --phenotype LDL_C APOA1 --out-prefix "${REPO}"/data/temp/aou_meas_inspect
 
+# carriers of the var_annot variants (all sources), aggregate per gene for
+# every source and every combination of sources, then the overviews per
+# gene and per variant: raw (person_id in aggregate.tsv.gz) to the mirror,
+# masked to the repo. The list holds a1/a2 and label (lipids) columns.
+VARIANTS="${REPO}/data/processed/lipid_varannot_variants.tsv.gz"
+CARRIER_NAME="varannot"
+CARRIERS_PREFIX="${WORKSPACE_BUCKET:?run aou-init first}/lipid_adem/carriers"
+"${REPO}"/src/run_overview.sh -i "${VARIANTS}" -a "${VARIANTS}"                \
+    -c "${CARRIERS_PREFIX}/${CARRIER_NAME}"                                    \
+    -o "${WB_DIR}"/data/processed/aou_carriers                                 \
+    -M "${REPO}"/data/processed/aou_carriers                                   \
+    -n "${CARRIER_NAME}" -l label -m all -v
+
 # outcome counts by carrier status (masked; no CV_DEATH)
-# TODO set to the aou-aggregate per-person file (next to
-# run1.lipids.aggregate_summary.tsv.gz)
-AOU_CARRIERS="${WB_DIR}/data/raw/run1.lipids.aggregate.tsv.gz"
+AOU_CARRIERS="${WB_DIR}/data/processed/aou_carriers/"\
+"${CARRIER_NAME}.lipids.aggregate.tsv.gz"
 python "${REPO}"/src/aou_carrier_events.py                                     \
     --events "${WORKING_DIR}"/data/processed/aou_events.tsv.gz                 \
     --persons "${WORKING_DIR}"/data/raw/aou_pheno.persons.tsv.gz               \
