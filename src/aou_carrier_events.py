@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Outcome counts by carrier status in AoU: one row per carrier category
-and outcome, with cases, controls and excluded persons for carriers and
-noncarriers.
+Number of cases per outcome among carriers in AoU: one row per carrier
+category (default: ``<GENE>_am``, ``<GENE>_ptv``, ``<GENE>_am_ptv``),
+``n_carriers``, then one column per outcome with the carrier cases.
 
 Inputs:
 
@@ -18,19 +18,14 @@ Rules:
 
 - population: persons in the events file with WGS; carriers outside
   it are ignored (logged);
-- carrier: allele count >= 1 in the category; everyone else in the
-  population is a noncarrier;
+- carrier: allele count >= 1 in the category;
 - ``CV_DEATH`` is never used (too few recorded causes of death);
-- masking: counts 1 to ``--min-count`` - 1 as ``<N``; then the
-  complementary rule (`mask_grid`) so no masked count can be derived
-  from a total or from the other group; pct empty if cases or controls
-  are masked.
+- counts 1 to ``--min-count`` - 1 are written as ``<N``.
 
 Output ``<prefix>_counts.tsv`` has no ``person_id``. Pandas only
 (``gs://`` paths need ``gcsfs``); copy next to ``aou_functions.py`` and
 ``aou_events.py``.
 """
-
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # IMPORTS
@@ -63,17 +58,11 @@ PROG_NAME = "aou_carrier_events"
 _LOG = logging.getLogger(PROG_NAME)
 _STATUS_SUFFIX = "_status"
 EXCLUDED_OUTCOMES = frozenset({"CV_DEATH"})
-COMPLEMENTARY_MASK = "masked"  # as aou_tools
+# am, ptv and am + ptv categories of aou-aggregate (full match)
+DEFAULT_CATEGORIES: tuple[str, ...] = (".*_am", ".*_ptv", ".*_am_ptv")
 _PERSON_DTYPES: dict[str, str] = {
     "person_id": "int64", "has_whole_genome_variant": "object",
 }
-COLUMNS: tuple[str, ...] = (
-    "category", "outcome",
-    "n_carriers", "n_carrier_cases", "n_carrier_controls",
-    "n_carrier_excluded", "pct_carrier_cases",
-    "n_noncarriers", "n_noncarrier_cases", "n_noncarrier_controls",
-    "n_noncarrier_excluded", "pct_noncarrier_cases",
-)
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -252,90 +241,13 @@ def select_outcomes(
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-# MASKING
-
-def mask_grid(
-    carrier: Sequence[int], noncarrier: Sequence[int], min_count: int,
-) -> tuple[list[str], list[str]]:
-    """Mask the counts of carriers and noncarriers for one outcome.
-
-    Parameters
-    ----------
-    carrier, noncarrier : `Sequence` [`int`]
-        ``(cases, controls, excluded, total)`` of each group.
-    min_count : `int`
-        Counts 1 to ``min_count - 1`` are written as ``<min_count``.
-
-    Returns
-    -------
-    carrier_text, noncarrier_text : `list` [`str`]
-        The four cells of each group as text: the count, ``<N`` or
-        `COMPLEMENTARY_MASK`.
-
-    Notes
-    -----
-    The parts of a group add up to its total, and each column adds up
-    over the two groups to a population count that other rows (or the
-    whole table) give away. Until nothing changes:
-
-    - a group with exactly one masked cell also masks its smallest other
-      non-zero part (ties: cases, controls, excluded);
-    - a column with exactly one masked cell also masks the other group's
-      cell, even a 0.
-
-    A masked count is then never alone in its group or column.
-    """
-    counts = [list(carrier), list(noncarrier)]
-    text = [[mask_count(n, min_count) for n in row] for row in counts]
-    masked = [[cell != str(n) for cell, n in zip(t_row, c_row, strict=True)]
-              for t_row, c_row in zip(text, counts, strict=True)]
-    changed = True
-    while changed:
-        changed = False
-        for row in range(2):
-            if sum(masked[row]) != 1:
-                continue
-            others = [i for i in range(3)
-                      if not masked[row][i] and counts[row][i] > 0]
-            if others:
-                pick = min(others, key=lambda i: (counts[row][i], i))
-                masked[row][pick] = changed = True
-        for col in range(4):
-            if masked[0][col] != masked[1][col]:
-                masked[0][col] = masked[1][col] = changed = True
-    out = [[COMPLEMENTARY_MASK if masked[r][c] and text[r][c] ==
-            str(counts[r][c]) else text[r][c] for c in range(4)]
-           for r in range(2)]
-    return out[0], out[1]
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def _pct(cases: int, controls: int, texts: Sequence[str]) -> str:
-    """100 * cases / (cases + controls), 1 decimal; empty if masked/0."""
-    if texts[0] != str(cases) or texts[1] != str(controls):
-        return ""
-    if cases + controls == 0:
-        return ""
-    return f"{100 * cases / (cases + controls):.1f}"
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # COUNTS
 
-def _group_counts(status: pd.Series) -> list[int]:
-    """``[cases, controls, excluded, total]`` of one group's statuses."""
-    cases = int((status == 1).sum())
-    controls = int((status == 0).sum())
-    total = len(status)
-    return [cases, controls, total - cases - controls, total]
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def counts_table(
     events: pd.DataFrame, carriers: pd.DataFrame,
     min_count: int = MIN_COUNT,
 ) -> pd.DataFrame:
-    """Masked outcome counts by carrier status.
+    """Carriers and carrier cases per outcome, masked.
 
     Parameters
     ----------
@@ -346,29 +258,25 @@ def counts_table(
         Allele counts per category (output of `read_carriers`, selected
         columns); persons outside ``events`` are ignored.
     min_count : `int`, optional, default: `MIN_COUNT`
-        Masking threshold, see `mask_grid`.
+        Counts 1 to ``min_count - 1`` are written as ``<min_count``.
 
     Returns
     -------
     table : `pd.DataFrame`
-        `COLUMNS`, one row per category (carriers order) and outcome
-        (events order); all text.
+        ``category, n_carriers``, then one column per outcome (events
+        order) with the carrier cases; one row per category (carriers
+        order); all text.
     """
     counts = carriers.reindex(events.index, fill_value=0)
     rows = []
     for category in counts.columns:
-        is_carrier = counts[category] >= 1
-        for outcome in events.columns:
-            status = events[outcome]
-            raw = (_group_counts(status[is_carrier]),
-                   _group_counts(status[~is_carrier]))
-            texts = mask_grid(raw[0], raw[1], min_count)
-            row = [category, outcome]
-            for grp_raw, grp_text in zip(raw, texts, strict=True):
-                row += [grp_text[3], *grp_text[:3],
-                        _pct(grp_raw[0], grp_raw[1], grp_text)]
-            rows.append(row)
-    return pd.DataFrame(rows, columns=list(COLUMNS))
+        status = events.loc[counts[category] >= 1]
+        row = [category, mask_count(len(status), min_count)]
+        row += [mask_count((status[outcome] == 1).sum(), min_count)
+                for outcome in events.columns]
+        rows.append(row)
+    return pd.DataFrame(rows,
+                        columns=["category", "n_carriers", *events.columns])
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -378,7 +286,7 @@ def _init_cmd_args() -> argparse.ArgumentParser:
     """Create and configure the argument parser."""
     parser = argparse.ArgumentParser(
         prog=PROG_NAME,
-        description="AoU outcome counts by carrier status (masked).")
+        description="AoU carrier cases per outcome (masked).")
     add = parser.add_argument
     add("--events", required=True,
         help="aou_events.py wide events file (local or gs://)")
@@ -390,7 +298,8 @@ def _init_cmd_args() -> argparse.ArgumentParser:
     add("--out-prefix", required=True,
         help="report prefix: <prefix>_counts.tsv")
     add("--category", nargs="+", metavar="REGEX",
-        help="categories to keep (full match; default: all)")
+        default=list(DEFAULT_CATEGORIES),
+        help="categories to keep (full match; default: %(default)s)")
     add("--outcome", nargs="+",
         help="outcomes to keep (default: all but CV_DEATH)")
     add("--min-count", type=int, default=MIN_COUNT,
