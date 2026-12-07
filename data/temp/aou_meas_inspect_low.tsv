@@ -1,0 +1,19 @@
+phenotype	code	unit_key	n_rows	n_zero	n_persons_ratio	value_p05	value_p25	value_p50	value_p75	value_p95	ratio_p05	ratio_p25	ratio_p50	ratio_p75	ratio_p95
+APOA1	1869-7	(missing)	<20	0	<20										
+APOA1	1869-7	mg/dl	486	0	83	6	6	6	11	17	1.75	7	16.8182	25.6667	31.6667
+LDL_C	12773-8	(missing)	<20	0	<20										
+LDL_C	13457-7	(missing)	20	<20	<20										
+LDL_C	13457-7	258797006	<20	0	<20										
+LDL_C	13457-7	mg/dl	694	433	183	-20	0	0	0	4	-25.6062	-3.18646	11.1667	26.3333	78.5833
+LDL_C	13457-7	no matching concept	472	455	<20	0	0	0	0	0					
+LDL_C	18261-8	mg/dl	<20	<20	0										
+LDL_C	18262-6	(missing)	<20	0	<20										
+LDL_C	18262-6	mg/dl	471	457	<20	0	0	0	0	0					
+LDL_C	18262-6	no matching concept	26	24	<20	0	0	0	0	3					
+LDL_C	2089-1	(missing)	<20	<20	<20										
+LDL_C	2089-1	258797006	<20	<20	<20										
+LDL_C	2089-1	mg/dl	370	300	54	0	0	0	0	4	-9.04091	9.5	20.5	32.25	67.2
+LDL_C	2089-1	no matching concept	<20	<20	<20										
+LDL_C	39469-2	no matching concept	<20	<20	0										
+LDL_C	49132-4	(missing)	<20	0	<20										
+LDL_C	49132-4	mg/dl	<20	<20	<20										

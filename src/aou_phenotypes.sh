@@ -112,12 +112,16 @@ python "${REPO}"/src/aou_measurements_qc.py                                    \
     --measurements "${WORKING_DIR}"/data/raw/aou_pheno.measurements.tsv.gz     \
     --out-prefix "${REPO}"/data/raw/aou_meas_qc                                \
     --cleaned-out "${WORKING_DIR}"/data/processed/aou_measurements_clean.tsv.gz
-python src/aou_events.py                                                       \
+python "${REPO}"/src/aou_events.py                                             \
     --conditions "${WORKING_DIR}"/data/raw/aou_pheno.conditions.tsv.gz         \
     --persons "${WORKING_DIR}"/data/raw/aou_pheno.persons.tsv.gz               \
     --cdr-cutoff 2025-01-01                                                    \
     --out-prefix "${REPO}"/data/temp/aou_events                                \
     --events-out "${WORKING_DIR}"/data/processed/aou_events.tsv.gz
+
+python "${REPO}"/src/aou_measurements_inspect.py                               \
+    --measurements "${WORKING_DIR}"/data/raw/aou_pheno.measurements.tsv.gz     \
+    --phenotype LDL_C APOA1 --out-prefix "${REPO}"/data/temp/aou_meas_inspect
 
 # Register each finished result to be moved into OUTPUT once the whole
 # script has completed without error.
