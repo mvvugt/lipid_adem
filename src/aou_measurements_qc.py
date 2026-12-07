@@ -12,8 +12,8 @@ below. Writes:
   left empty, so these can be copied off Workbench for review:
 
   - ``<prefix>_effect.tsv``: per phenotype, raw rows/persons, rows
-    dropped by unit / below / above range, kept rows/persons, quantiles
-    of the kept values (mg/dL);
+    dropped by unit / below / above range / reference limit, kept
+    rows/persons, quantiles of the kept values (mg/dL);
   - ``<prefix>_units.tsv``: per phenotype + raw unit, the action and
     factor, raw-value quantiles, % in range after conversion;
   - ``<prefix>_codes.tsv``: per phenotype + code, rows, kept rows and
@@ -35,6 +35,8 @@ Proposed rules (all values end up in mg/dL):
   mg/L x 0.1;
 - drop: everything else (%, ratios, [U], nmol/L = particle number,
   HDL umol/L = mislabelled mg/dL, ...);
+- reference limits: LDL 18261-8 rows of 130 and 159 on one person-date
+  are the lab's borderline-high band, not results (``REFERENCE_PAIRS``);
 - range (mg/dL, after conversion): see ``RANGES_MG_DL``. Wide on
   purpose: high HDL (CETP deficiency) and very high TG are real.
 
@@ -91,6 +93,7 @@ KEPT = "kept"
 DROP_UNIT = "drop_unit"
 BELOW = "below_range"
 ABOVE = "above_range"
+REF_LIMIT = "reference_limit"
 # unit actions
 KEEP = "keep"
 KEEP_UNKNOWN = "keep_unknown"
@@ -131,6 +134,11 @@ RANGES_MG_DL: dict[str, tuple[float, float]] = {
     "TG_FASTING": (10.0, 5000.0),
     "APOA1": (20.0, 300.0),
     "APOB": (10.0, 300.0),
+}
+# (phenotype, code) -> values that, together on one person-date, are
+# reference limits stored as results (QC 2026-12-07)
+REFERENCE_PAIRS: dict[tuple[str, str], tuple[float, float]] = {
+    ("LDL_C", "18261-8"): (130.0, 159.0),
 }
 # kept values per person: (column suffix, low, high), both inclusive
 _REPEAT_BINS: tuple[tuple[str, int, float], ...] = (
@@ -249,6 +257,32 @@ def _rule_table(data: pd.DataFrame) -> pd.DataFrame:
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+def _reference_limit_rows(data: pd.DataFrame) -> pd.Series:
+    """Flag rows that are reference limits (see `REFERENCE_PAIRS`).
+
+    Parameters
+    ----------
+    data : `pd.DataFrame`
+        Measurements with ``value_mg_dl`` (NaN for dropped units).
+
+    Returns
+    -------
+    flags : `pd.Series` [`bool`]
+        True for a row whose value is one of the pair, on a person-date
+        of that phenotype + code that holds both values.
+    """
+    flags = pd.Series(False, index=data.index)
+    for (phenotype, code), pair in REFERENCE_PAIRS.items():
+        rows = data[(data["phenotype"].astype(str) == phenotype)
+                    & (data["code"].astype(str) == code)
+                    & data["value_mg_dl"].isin(pair)]
+        n_values = rows.groupby(["person_id", "date"])[
+            "value_mg_dl"].transform("nunique")
+        flags[n_values[n_values == len(pair)].index] = True
+    return flags
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def classify(data: pd.DataFrame) -> pd.DataFrame:
     """Add unit key, action, mg/dL value and status to each row.
 
@@ -262,7 +296,8 @@ def classify(data: pd.DataFrame) -> pd.DataFrame:
     data : `pd.DataFrame`
         A copy in the input order, with ``unit_key``, ``unit_action``,
         ``factor``, ``value_mg_dl`` (NaN for dropped units) and
-        ``status`` (kept, drop_unit, below_range, above_range).
+        ``status`` (kept, drop_unit, below_range, above_range,
+        reference_limit).
 
     Raises
     ------
@@ -282,6 +317,7 @@ def classify(data: pd.DataFrame) -> pd.DataFrame:
     status = pd.Series(KEPT, index=out.index, dtype="object")
     status[out["value_mg_dl"] < out["range_min"]] = BELOW
     status[out["value_mg_dl"] > out["range_max"]] = ABOVE
+    status[_reference_limit_rows(out)] = REF_LIMIT
     status[out["unit_action"] == DROP] = DROP_UNIT
     out["status"] = status.astype("category")
     for col in ("phenotype", "unit_key", "unit_action"):
@@ -324,6 +360,8 @@ def effect_table(
                 (group["status"] == BELOW).sum(), min_count),
             "n_above_range": mask_count(
                 (group["status"] == ABOVE).sum(), min_count),
+            "n_reference_limit": mask_count(
+                (group["status"] == REF_LIMIT).sum(), min_count),
             "n_rows_kept": mask_count(len(kept), min_count),
             "n_persons_kept": mask_count(n_persons_kept, min_count),
             "n_persons_lost": mask_count(
