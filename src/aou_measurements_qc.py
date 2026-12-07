@@ -30,11 +30,11 @@ Proposed rules (all values end up in mg/dL):
   ``mg/dL{calc}``;
 - keep_unknown: a missing unit and ``No matching concept``; taken as
   mg/dL and caught by the range check;
-- convert: cholesterol mmol/L x 38.67 and umol/L x 0.03867;
+- convert: cholesterol mmol/L x 38.67 and (LDL only) umol/L x 0.03867;
   triglycerides mmol/L x 88.57; apolipoproteins g/L x 100 and
   mg/L x 0.1;
 - drop: everything else (%, ratios, [U], nmol/L = particle number,
-  ...);
+  HDL umol/L = mislabelled mg/dL, ...);
 - range (mg/dL, after conversion): see ``RANGES_MG_DL``. Wide on
   purpose: high HDL (CETP deficiency) and very high TG are real.
 
@@ -110,11 +110,13 @@ _CHOL_FACTORS: dict[str, float] = {
     "mmol/l": _CHOL_MMOL,
     "umol/l": _CHOL_MMOL / 1000,
 }
+# HDL umol/L rows are mg/dL values with a wrong label (QC 2026-12-07)
+_HDL_FACTORS: dict[str, float] = {"mmol/l": _CHOL_MMOL}
 _TG_FACTORS: dict[str, float] = {"mmol/l": _TG_MMOL}
 _APO_FACTORS: dict[str, float] = {"g/l": 100.0, "mg/l": 0.1}
 # phenotype -> unit key -> mg/dL factor
 CONVERSIONS: dict[str, dict[str, float]] = {
-    "HDL_C": _CHOL_FACTORS,
+    "HDL_C": _HDL_FACTORS,
     "LDL_C": _CHOL_FACTORS,
     "TG": _TG_FACTORS,
     "TG_FASTING": _TG_FACTORS,
