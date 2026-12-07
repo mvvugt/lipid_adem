@@ -6,8 +6,8 @@ Reads ``<prefix>.aggregate_summary.tsv.gz``, ``.aggregate.tsv.gz`` (per
 person allele counts) and ``.aggregate_variants.tsv.gz`` (for masking) and
 writes per source set one row per gene plus a ``total`` row:
 
-- ``<out>_genes_raw.tsv.gz``: counts and allele-count stats over carriers;
-  stays in the workspace.
+- ``<out>_genes_raw.tsv.gz``: counts, carrier frequency and allele-count
+  stats over carriers; stays in the workspace.
 - ``<out>_genes_masked.tsv.gz``: the same, masked (`mask_overview`); the
   only file meant to leave the workspace.
 
@@ -57,8 +57,11 @@ STAT_COLUMNS: tuple[str, ...] = (
 COUNT_COLUMNS: tuple[str, ...] = (
     "n_variants", "n_variants_read", CARRIERS_COL, "sample_size",
 )
+# n_carriers / sample_size, as in arrhythmarvel's variant_overview.py
+FREQ_COL: str = "carrier_freq"
+FREQ_SIGNIFICANT_DIGITS: int = 6
 OUT_COLUMNS: tuple[str, ...] = (
-    GENE_COL, SOURCES_COL, *COUNT_COLUMNS, *STAT_COLUMNS,
+    GENE_COL, SOURCES_COL, *COUNT_COLUMNS, FREQ_COL, *STAT_COLUMNS,
 )
 # decimals of the stats, as in aou-tools
 STAT_DECIMALS: int = 3
@@ -174,6 +177,25 @@ def carrier_stats(values: pd.Series) -> dict[str, float]:
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+def carrier_freq(n_carriers: int, sample_size: int) -> float:
+    """Carrier frequency, rounded to `FREQ_SIGNIFICANT_DIGITS`.
+
+    Parameters
+    ----------
+    n_carriers : `int`
+        Carriers.
+    sample_size : `int`
+        People in the callset (> 0).
+
+    Returns
+    -------
+    freq : `float`
+        ``n_carriers / sample_size``.
+    """
+    return float(f"{n_carriers / sample_size:.{FREQ_SIGNIFICANT_DIGITS}g}")
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def total_row(rows: pd.DataFrame, counts: pd.DataFrame) -> dict[str, object]:
     """The total row of one source set.
 
@@ -188,19 +210,22 @@ def total_row(rows: pd.DataFrame, counts: pd.DataFrame) -> dict[str, object]:
     Returns
     -------
     row : `dict` [`str`, `object`]
-        `OUT_COLUMNS`: unique carriers and stats over each person's summed
-        allele count; n_variants and n_variants_read summed over genes.
+        `OUT_COLUMNS`: unique carriers, their frequency and stats over
+        each person's summed allele count; n_variants and n_variants_read
+        summed over genes.
     """
     columns = [c for c in rows["category"] if c in counts.columns]
     per_person = counts[columns].sum(axis=1)
     carried = per_person[per_person > 0]
+    sample_size = int(rows["sample_size"].iloc[0])
     return {
         GENE_COL: TOTAL_LABEL,
         SOURCES_COL: rows[SOURCES_COL].iloc[0],
         "n_variants": int(rows["n_variants"].sum()),
         "n_variants_read": int(rows["n_variants_read"].sum()),
         CARRIERS_COL: len(carried),
-        "sample_size": int(rows["sample_size"].iloc[0]),
+        "sample_size": sample_size,
+        FREQ_COL: carrier_freq(len(carried), sample_size),
         **carrier_stats(carried),
     }
 
@@ -220,9 +245,16 @@ def build_overview(summary: pd.DataFrame, counts: pd.DataFrame) -> pd.DataFrame:
     -------
     overview : `pd.DataFrame`
         `OUT_COLUMNS`; source sets single first, genes sorted, total last.
+        `FREQ_COL` is ``n_carriers / sample_size``.
     """
+    freqs = [
+        carrier_freq(n, size)
+        for n, size in zip(
+            summary[CARRIERS_COL], summary["sample_size"], strict=True
+        )
+    ]
     summary = summary.assign(
-        **{SOURCES_COL: summary[SOURCES_COL].map(source_key)}
+        **{SOURCES_COL: summary[SOURCES_COL].map(source_key), FREQ_COL: freqs}
     )
     rows: list[dict[str, object]] = []
     for key in sorted(summary[SOURCES_COL].unique(), key=_set_order):
@@ -343,8 +375,8 @@ def mask_overview(
     Returns
     -------
     masked : `pd.DataFrame`
-        A copy; hidden n_carriers cells hold a label, and all stats of a
-        hidden row hold `SECONDARY_LABEL`.
+        A copy; hidden n_carriers cells hold a label, and all stats (and
+        `FREQ_COL`, when present) of a hidden row hold `SECONDARY_LABEL`.
 
     Notes
     -----
@@ -366,9 +398,10 @@ def mask_overview(
     Only the rows in `table` are compared, so restrict before masking.
     """
     out = table.astype(object).copy()
+    derived = [*STAT_COLUMNS, *([FREQ_COL] if FREQ_COL in out.columns else [])]
     for i, label in _hidden_cells(table, variants).items():
         out.at[i, CARRIERS_COL] = label
-        for col in STAT_COLUMNS:
+        for col in derived:
             out.at[i, col] = SECONDARY_LABEL
     return out
 
