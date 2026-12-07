@@ -123,6 +123,16 @@ python "${REPO}"/src/aou_measurements_inspect.py                               \
     --measurements "${WORKING_DIR}"/data/raw/aou_pheno.measurements.tsv.gz     \
     --phenotype LDL_C APOA1 --out-prefix "${REPO}"/data/temp/aou_meas_inspect
 
+# outcome counts by carrier status (masked; no CV_DEATH)
+# TODO set to the aou-aggregate per-person file (next to
+# run1.lipids.aggregate_summary.tsv.gz)
+AOU_CARRIERS="${WB_DIR}/data/raw/run1.lipids.aggregate.tsv.gz"
+python "${REPO}"/src/aou_carrier_events.py                                     \
+    --events "${WORKING_DIR}"/data/processed/aou_events.tsv.gz                 \
+    --persons "${WORKING_DIR}"/data/raw/aou_pheno.persons.tsv.gz               \
+    --carriers "${AOU_CARRIERS}"                                               \
+    --out-prefix "${REPO}"/data/temp/aou_carrier_events
+
 # Register each finished result to be moved into OUTPUT once the whole
 # script has completed without error.
 MOVE_FROM+=("${WORKING_DIR}/")
