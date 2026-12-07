@@ -107,11 +107,17 @@ aou-phenotype \
     --definitions "${REPO}"/config/aou_phenotype_definitions.tsv               \
     --out-prefix "${WORKING_DIR}"/data/raw/aou_pheno
 
-# QC on measurements
+# QC on resulting output
 python "${REPO}"/src/aou_measurements_qc.py                                    \
     --measurements "${WORKING_DIR}"/data/raw/aou_pheno.measurements.tsv.gz     \
     --out-prefix "${REPO}"/data/raw/aou_meas_qc                                \
     --cleaned-out "${WORKING_DIR}"/data/processed/aou_measurements_clean.tsv.gz
+python src/aou_events.py                                                       \
+    --conditions "${WORKING_DIR}"/data/raw/aou_pheno.conditions.tsv.gz         \
+    --persons "${WORKING_DIR}"/data/raw/aou_pheno.persons.tsv.gz               \
+    --cdr-cutoff 2025-01-01                                                    \
+    --out-prefix "${REPO}"/data/temp/aou_events                                \
+    --events-out "${WORKING_DIR}"/data/processed/aou_events.tsv.gz
 
 # Register each finished result to be moved into OUTPUT once the whole
 # script has completed without error.
