@@ -97,6 +97,8 @@ SOURCE_FIELDS: dict[str, tuple[str, ...]] = {
         "gof_animal_model",
         "gof_cell_model",
     ),
+    # hand-picked sites (annotation_files.py selected): no own fields
+    "selectedgof": (),
 }
 # separator of distinct values within one cell
 JOIN: str = "; "
