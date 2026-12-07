@@ -49,28 +49,28 @@ from __future__ import annotations
 
 import argparse
 import logging
-import os
-import sys
 from collections import namedtuple
 from pathlib import Path
 
 import pandas as pd
 
-try:  # only needed for gs:// paths (Workbench)
-    import fsspec
-except ImportError:  # pragma: no cover
-    fsspec = None
+from aou_functions import (
+    MIN_COUNT,
+    AouError,
+    exists,
+    mask_count,
+    quantile_cells,
+    read_tsv,
+    run_cli,
+    write_table,
+)
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # CONSTANTS
 
 PROG_NAME = "aou_measurements_qc"
 _LOG = logging.getLogger(PROG_NAME)
-# input columns (aou-phenotype measurements contract)
-_IN_COLUMNS: tuple[str, ...] = (
-    "person_id", "phenotype", "date", "value", "unit", "code",
-    "measurement_concept_id",
-)
+# input columns -> dtype (aou-phenotype measurements contract)
 _IN_DTYPES: dict[str, str] = {
     "person_id": "int64",
     "phenotype": "category",
@@ -85,8 +85,6 @@ _CLEAN_COLUMNS: tuple[str, ...] = (
     "unit_raw", "code", "measurement_concept_id", "unit_action",
 )
 MISSING_UNIT = "(missing)"
-# AoU dissemination policy: no counts 1-19
-MIN_COUNT = 20
 QUANTILES: tuple[float, ...] = (0.01, 0.05, 0.25, 0.5, 0.75, 0.95, 0.99)
 # row status values
 KEPT = "kept"
@@ -142,7 +140,7 @@ _REPEAT_BINS: tuple[tuple[str, int, float], ...] = (
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # ERRORS
 
-class MeasurementQCError(Exception):
+class MeasurementQCError(AouError):
     """A domain error: bad input or an unknown phenotype."""
 
 
@@ -228,18 +226,8 @@ def read_measurements(path: str | Path) -> pd.DataFrame:
     MeasurementQCError
         If a required column is missing.
     """
-    header = pd.read_csv(path, sep="\t", nrows=0).columns
-    missing = [col for col in _IN_COLUMNS if col not in header]
-    if missing:
-        raise MeasurementQCError(
-            f"{path}: missing column(s) {', '.join(missing)}"
-        )
-    data = pd.read_csv(
-        path, sep="\t", usecols=list(_IN_COLUMNS), dtype=_IN_DTYPES,
-        keep_default_na=False, na_values={"value": [""], "unit": [""]},
-    )
-    _LOG.info("read %d rows from %s", len(data), path)
-    return data
+    return read_tsv(path, _IN_DTYPES, ["value", "unit"],
+                    MeasurementQCError)
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -300,42 +288,6 @@ def classify(data: pd.DataFrame) -> pd.DataFrame:
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-# MASKING
-
-def mask_count(n: int, min_count: int = MIN_COUNT) -> str:
-    """Write a count, masking 1 to min_count - 1 as ``<min_count``.
-
-    Parameters
-    ----------
-    n : `int`
-        The count.
-    min_count : `int`, optional, default: `MIN_COUNT`
-        Counts from 1 to ``min_count - 1`` are masked; 0 is kept.
-
-    Returns
-    -------
-    text : `str`
-        The count, or e.g. ``<20``.
-    """
-    n = int(n)
-    if 0 < n < min_count:
-        return f"<{min_count}"
-    return str(n)
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def _quantile_cells(
-    values: pd.Series, n_persons: int, min_count: int, prefix: str = "p",
-) -> dict[str, str]:
-    """Quantiles as text, empty when n_persons is under min_count."""
-    names = [f"{prefix}{round(q * 100):02d}" for q in QUANTILES]
-    if n_persons < min_count or values.dropna().empty:
-        return dict.fromkeys(names, "")
-    got = values.dropna().quantile(list(QUANTILES))
-    return {name: f"{val:.6g}" for name, val in zip(names, got)}
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # REPORT TABLES
 
 def effect_table(
@@ -375,8 +327,8 @@ def effect_table(
             "n_persons_lost": mask_count(
                 group["person_id"].nunique() - n_persons_kept, min_count),
         }
-        cells = _quantile_cells(
-            kept["value_mg_dl"], n_persons_kept, min_count)
+        cells = quantile_cells(kept["value_mg_dl"], QUANTILES,
+                               n_persons_kept, min_count)
         row.update({f"{name}_kept": val for name, val in cells.items()})
         rows.append(row)
     return pd.DataFrame(rows)
@@ -423,7 +375,8 @@ def units_table(
             "n_persons": mask_count(n_persons, min_count),
             "_n": len(group),
         }
-        row.update(_quantile_cells(group["value"], n_persons, min_count))
+        row.update(quantile_cells(group["value"], QUANTILES, n_persons,
+                                  min_count))
         row["pct_in_range"] = pct
         rows.append(row)
     table = pd.DataFrame(rows).sort_values(
@@ -472,8 +425,8 @@ def codes_table(
             "n_persons_kept": mask_count(n_persons_kept, min_count),
             "n_zero": mask_count((group["value"] == 0).sum(), min_count),
         }
-        row.update(_quantile_cells(
-            kept["value_mg_dl"], n_persons_kept, min_count))
+        row.update(quantile_cells(kept["value_mg_dl"], QUANTILES,
+                                  n_persons_kept, min_count))
         rows.append(row)
     return pd.DataFrame(rows)
 
@@ -537,48 +490,6 @@ def cleaned_table(data: pd.DataFrame) -> pd.DataFrame:
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-# WRITING
-
-def _is_remote(path: str) -> bool:
-    """Return True for a ``gs://`` URL."""
-    return str(path).startswith("gs://")
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def _exists(path: str) -> bool:
-    """Return True if a local path or ``gs://`` object exists."""
-    if _is_remote(path):
-        if fsspec is None:
-            raise MeasurementQCError(f"{path}: gs:// needs fsspec + gcsfs")
-        return fsspec.filesystem("gs").exists(path)
-    return Path(path).exists()
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def write_table(table: pd.DataFrame, path: str) -> None:
-    """Write a TSV atomically (local: temp file + rename).
-
-    Parameters
-    ----------
-    table : `pd.DataFrame`
-        The table to write.
-    path : `str`
-        Local path or ``gs://`` URL; ``.gz`` is gzipped. A ``gs://``
-        object is uploaded in one piece by gcsfs.
-    """
-    if _is_remote(path):
-        table.to_csv(path, sep="\t", index=False)
-        return
-    target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    temp = target.with_name(f"{target.name}_partial")
-    compression = "gzip" if target.suffix == ".gz" else None
-    table.to_csv(temp, sep="\t", index=False, compression=compression)
-    os.replace(temp, target)
-    _LOG.info("wrote %d rows to %s", len(table), target)
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # CLI
 
 def _init_cmd_args() -> argparse.ArgumentParser:
@@ -625,7 +536,7 @@ def _parse_cmd_args(
     if args.cleaned_out:
         outputs.append(args.cleaned_out)
     if not args.force:
-        existing = [path for path in outputs if _exists(path)]
+        existing = [path for path in outputs if exists(path)]
         if existing:
             parser.error(
                 "output exists (use --force): " + ", ".join(existing))
@@ -654,21 +565,7 @@ def main(argv: list[str] | None = None) -> None:
     """Entry point for the CLI."""
     parser = _init_cmd_args()
     args = _parse_cmd_args(parser, argv)
-    logging.basicConfig(
-        level=logging.DEBUG if args.verbose else logging.INFO,
-        format="[%(levelname)s] %(message)s",
-    )
-    _LOG.info("%s: %s", PROG_NAME, vars(args))
-    try:
-        run(args)
-    except MeasurementQCError as err:
-        _LOG.error("%s", err)
-        sys.exit(1)
-    except (BrokenPipeError, KeyboardInterrupt):
-        devnull = os.open(os.devnull, os.O_WRONLY)
-        os.dup2(devnull, sys.stdout.fileno())
-        _LOG.warning("interrupted")
-        sys.exit(1)
+    run_cli(PROG_NAME, args, run)
 
 
 if __name__ == "__main__":

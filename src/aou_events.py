@@ -39,9 +39,7 @@ from __future__ import annotations
 import argparse
 import itertools
 import logging
-import os
 import re
-import sys
 from collections import namedtuple
 from collections.abc import Iterable
 from datetime import date
@@ -49,10 +47,16 @@ from pathlib import Path
 
 import pandas as pd
 
-try:  # only needed for gs:// paths (Workbench)
-    import fsspec
-except ImportError:  # pragma: no cover
-    fsspec = None
+from aou_functions import (
+    MIN_COUNT,
+    AouError,
+    exists,
+    mask_count,
+    quantile_cells,
+    read_tsv,
+    run_cli,
+    write_table,
+)
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # CONSTANTS
@@ -72,7 +76,6 @@ _PERSON_DTYPES: dict[str, str] = {
 _LONG_COLUMNS = ("person_id", "outcome", "status", "date", "age", "early")
 _DATE_FORMAT = "%Y-%m-%d"
 _ISO_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
-MIN_COUNT = 20  # AoU dissemination policy: no counts 1-19
 QUANTILES: tuple[float, ...] = (0.05, 0.25, 0.5, 0.75, 0.95)
 # survey-based family history: the date is the survey date
 EXCLUDED_PHENOTYPES = frozenset({"AD_FH", "DEM_ALL_FH"})
@@ -114,33 +117,12 @@ Outcome = namedtuple("Outcome", ["name", "components", "exclude", "is_death"])
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # ERRORS
 
-class EventsError(Exception):
+class EventsError(AouError):
     """A domain error: bad input or inconsistent outcome rules."""
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # READING
-
-def _read_tsv(
-    path: str | Path, dtypes: dict[str, str], na_columns: Iterable[str],
-) -> pd.DataFrame:
-    """Read the dtypes columns of a TSV; empty is NA in na_columns only.
-
-    Raises
-    ------
-    EventsError
-        If a column is missing.
-    """
-    header = pd.read_csv(path, sep="\t", nrows=0).columns
-    missing = [col for col in dtypes if col not in header]
-    if missing:
-        raise EventsError(f"{path}: missing column(s) {', '.join(missing)}")
-    data = pd.read_csv(
-        path, sep="\t", usecols=list(dtypes), dtype=dtypes,
-        keep_default_na=False, na_values={col: [""] for col in na_columns},
-    )
-    _LOG.info("read %d rows from %s", len(data), path)
-    return data
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -157,7 +139,7 @@ def read_conditions(path: str | Path) -> pd.DataFrame:
     data : `pd.DataFrame`
         ``person_id, phenotype, first_date (text), n_records, n_dates``.
     """
-    data = _read_tsv(path, _COND_DTYPES, ["first_date"])
+    data = read_tsv(path, _COND_DTYPES, ["first_date"], EventsError)
     left_out = data["phenotype"].isin(EXCLUDED_PHENOTYPES)
     _LOG.info("left out %d FH rows", int(left_out.sum()))
     return data.loc[~left_out].reset_index(drop=True)
@@ -178,7 +160,8 @@ def read_persons(path: str | Path) -> pd.DataFrame:
         ``person_id, has_ehr_data, sex_at_birth, year_of_birth,
         ehr_last_date (text)``.
     """
-    return _read_tsv(path, _PERSON_DTYPES, ["year_of_birth", "ehr_last_date"])
+    return read_tsv(path, _PERSON_DTYPES,
+                    ["year_of_birth", "ehr_last_date"], EventsError)
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -533,26 +516,6 @@ def long_table(outcomes: dict[str, pd.DataFrame]) -> pd.DataFrame:
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # REPORT TABLES
 
-def mask_count(n: int, min_count: int = MIN_COUNT) -> str:
-    """Return n as text; 1 to min_count - 1 becomes ``<min_count``."""
-    n = int(n)
-    return f"<{min_count}" if 0 < n < min_count else str(n)
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def _quantile_cells(
-    values: pd.Series, min_count: int, suffix: str,
-) -> dict[str, str]:
-    """Quantiles as text (``p50<suffix>``); empty under min_count values."""
-    names = [f"p{round(q * 100):02d}{suffix}" for q in QUANTILES]
-    values = values.dropna()
-    if values.empty or len(values) < min_count:
-        return dict.fromkeys(names, "")
-    got = values.quantile(list(QUANTILES))
-    return {name: f"{val:.6g}" for name, val in zip(names, got)}
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def qc_table(qc: pd.DataFrame, min_count: int = MIN_COUNT) -> pd.DataFrame:
     """Per phenotype: rows by QC status, flag, n_dates of valid rows.
 
@@ -610,7 +573,8 @@ def outcomes_table(
         ``p05_case_age`` ... and ``p05_control_age`` ...; all text.
     """
     names = dict(zip(_REASONS, ("n_cases", "n_controls", "n_case_qc",
-                                "n_control_excluded", "n_no_follow_up")))
+                                "n_control_excluded", "n_no_follow_up"),
+                     strict=True))
     rows = []
     for rule in rules:
         frame = outcomes[rule.name]
@@ -622,8 +586,9 @@ def outcomes_table(
         row["n_cases_before_1980"] = mask_count(
             (frame["early"] == 1).sum(), min_count)
         for key, suffix in ((CASE, "_case_age"), (CONTROL, "_control_age")):
-            row.update(_quantile_cells(
-                frame.loc[reason == key, "age"], min_count, suffix))
+            ages = frame.loc[reason == key, "age"]
+            row.update(quantile_cells(ages, QUANTILES, ages.notna().sum(),
+                                      min_count, suffix=suffix))
         rows.append(row)
     return pd.DataFrame(rows)
 
@@ -656,36 +621,6 @@ def overlap_table(
             for a, b in itertools.combinations(sorted(persons), 2)]
     return pd.DataFrame(rows, columns=["phenotype_a", "phenotype_b",
                                        "n_both"])
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-# WRITING
-
-def _exists(path: str) -> bool:
-    """Return True if a local path or ``gs://`` object exists."""
-    if str(path).startswith("gs://"):
-        if fsspec is None:
-            raise EventsError(f"{path}: gs:// needs fsspec + gcsfs")
-        return fsspec.filesystem("gs").exists(path)
-    return Path(path).exists()
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def write_table(table: pd.DataFrame, path: str) -> None:
-    """Write a TSV (``.gz`` gzipped); local via temp file + rename.
-
-    A ``gs://`` object is uploaded in one piece by gcsfs.
-    """
-    if str(path).startswith("gs://"):
-        table.to_csv(path, sep="\t", index=False)
-        return
-    target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    temp = target.with_name(f"{target.name}_partial")
-    compression = "gzip" if target.suffix == ".gz" else None
-    table.to_csv(temp, sep="\t", index=False, compression=compression)
-    os.replace(temp, target)
-    _LOG.info("wrote %d rows to %s", len(table), target)
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -743,7 +678,7 @@ def _parse_cmd_args(
                          for name in ("qc", "outcomes", "overlap")}
     outputs = list(args.report_paths.values()) + (
         [args.events_out] if args.events_out else [])
-    existing = [] if args.force else [p for p in outputs if _exists(p)]
+    existing = [] if args.force else [p for p in outputs if exists(p)]
     if existing:
         parser.error("output exists (use --force): " + ", ".join(existing))
     return args
@@ -777,20 +712,7 @@ def main(argv: list[str] | None = None) -> None:
     """Entry point for the CLI."""
     parser = _init_cmd_args()
     args = _parse_cmd_args(parser, argv)
-    logging.basicConfig(
-        level=logging.DEBUG if args.verbose else logging.INFO,
-        format="[%(levelname)s] %(message)s")
-    _LOG.info("%s: %s", PROG_NAME, vars(args))
-    try:
-        run(args)
-    except EventsError as err:
-        _LOG.error("%s", err)
-        sys.exit(1)
-    except (BrokenPipeError, KeyboardInterrupt):
-        devnull = os.open(os.devnull, os.O_WRONLY)
-        os.dup2(devnull, sys.stdout.fileno())
-        _LOG.warning("interrupted")
-        sys.exit(1)
+    run_cli(PROG_NAME, args, run)
 
 
 if __name__ == "__main__":
