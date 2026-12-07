@@ -1,0 +1,73 @@
+phenotype	unit_key	raw_units	action	factor	n_rows	n_persons	p01	p05	p25	p50	p75	p95	p99	pct_in_range
+APOA1	mg/dl	mg/dL	keep	1	4101	2775	6	6	108	138	163	206	240	88.0
+APOA1	no matching concept	No matching concept	keep_unknown	1	644	562	84.29	103	129	148	171.25	213	247.85	99.8
+APOA1	(missing)	(missing)	keep_unknown	1	61	45	8.8	106	135	149	170	191	203.4	96.7
+APOA1	258797006	258797006	keep	1	37	33	54.8	66	137	152	177	203.4	232.2	100.0
+APOB	mg/dl	mg/dL	keep	1	5201	3154	35	50	70	87	106	142	178	100.0
+APOB	no matching concept	No matching concept	keep_unknown	1	322	263	28.84	44.1	69	85.5	109.75	146.9	175	100.0
+APOB	258797006	258797006	keep	1	227	113	42	50.3	66.5	83	102	140.4	175.96	100.0
+APOB	(missing)	(missing)	keep_unknown	1	28	21	36.35	47.7	77	91.5	110.25	156.95	167.19	100.0
+APOB	258947003	258947003	drop		20	<20								
+APOB	generic-ot	Generic-OT	drop		<20	<20								
+APOB	[u]/l	[U]/L	drop		<20	<20								
+HDL_C	mg/dl	mg/dL	keep	1	1975370	251563	25	31	41	50	62	85	105	100.0
+HDL_C	no matching concept	No matching concept	keep_unknown	1	94062	28841	3.49	30	42	52	65	89	109	98.1
+HDL_C	(missing)	(missing)	keep_unknown	1	35459	11736	2.3	3.109	36	47.5	60	83	104	89.1
+HDL_C	258797006	258797006	keep	1	23722	7577	26	34	46	57	70	92	111	100.0
+HDL_C	{ratio}	{ratio}	drop		313	104	1.9	2.16	3	3.7	4.5	6.144	7.3	
+HDL_C	{calc}	{calc}	drop		195	111	1.794	2.24	3	3.4	4.2	5.53	7.024	
+HDL_C	[u]	[U]	drop		124	62	2.3	3	42.75	56	66	82.1	96.77	
+HDL_C	%	%	drop		97	31	2.48	2.88	4.7	24	30	46.6	54.32	
+HDL_C	umol/l	umol/L	convert	0.03867	35	22	23.388	29.5	32.7	38.5	41.75	48.21	49.162	0.0
+HDL_C	l	L	drop		21	<20								
+HDL_C	mmol/l	mmol/L	convert	38.67	21	<20								28.6
+HDL_C	nmol/l	nmol/L	drop		<20	<20								
+HDL_C	10*-3.eq/l	10*-3.eq/L	drop		<20	<20								
+HDL_C	[iu]/l	[iU]/L	drop		<20	<20								
+HDL_C	g/dl	g/dL	drop		<20	<20								
+HDL_C	mg/ml	mg/mL	drop		<20	<20								
+HDL_C	mg/(24.h)	mg/(24.h)	drop		<20	<20								
+HDL_C	nm	nm	drop		<20	<20								
+HDL_C	ug/ml	ug/mL	drop		<20	<20								
+HDL_C	10*-6.[iu]/ml	10*-6.[iU]/mL	drop		<20	<20								
+HDL_C	ng/dl	ng/dL	drop		<20	<20								
+LDL_C	mg/dl	mg/dL	keep	1	1867382	237096	31.2	50	78	101	127	166	200	99.9
+LDL_C	no matching concept	No matching concept	keep_unknown	1	158709	36326	26	46	74	97	123	164	199	99.7
+LDL_C	258797006	258797006	keep	1	88611	15629	31	48	74	97	123	162	196	100.0
+LDL_C	mg/dl{calc}	mg/dL{calc}	keep	1	53230	17455	36	52	80	104	128	168	204	99.9
+LDL_C	(missing)	(missing)	keep_unknown	1	52610	16559	33	52	80	103	127	166	201	99.9
+LDL_C	nmol/l	nmol/L	drop		189	88	128.76	201.8	762	1152	1587	2162.6	2381.68	
+LDL_C	nm	nm	drop		114	64	19.613	20	20.5	21.1	21.6	22.035	22.2	
+LDL_C	{ratio}	{ratio}	drop		112	90	1.722	2.055	2.9	3.4	4.3	77	164.35	
+LDL_C	[u]	[U]	drop		107	45	54.12	58.9	83	103	129	152.7	172.52	
+LDL_C	generic-ot	Generic-OT	drop		102	31	31	42.15	68	82.5	104.5	141.7	161.89	
+LDL_C	mg/ml	mg/mL	drop		63	23	41	46.3	65	88	112	135.9	158	
+LDL_C	[u]/l	[U]/L	drop		<20	<20								
+LDL_C	l	L	drop		<20	<20								
+LDL_C	[iu]/l	[iU]/L	drop		<20	<20								
+LDL_C	{calc}	{calc}	drop		<20	<20								
+LDL_C	%	%	drop		<20	<20								
+LDL_C	mmol/l	mmol/L	convert	38.67	<20	<20								60.0
+LDL_C	mg/(24.h)	mg/(24.h)	drop		<20	<20								
+LDL_C	ml	mL	drop		<20	<20								
+LDL_C	mmol	mmol	drop		<20	<20								
+LDL_C	ng/dl	ng/dL	drop		<20	<20								
+LDL_C	m	m	drop		<20	<20								
+LDL_C	mg/l	mg/L	drop		<20	<20								
+LDL_C	ug/dl	ug/dL	drop		<20	<20								
+TG	mg/dl	mg/dL	keep	1	1954955	254506	37	50	78	112	165	305	533	100.0
+TG	no matching concept	No matching concept	keep_unknown	1	85095	26023	33	47	74	105	155	289	489	99.5
+TG	258797006	258797006	keep	1	41564	10089	37	48	73	102	146	263	444.37	100.0
+TG	(missing)	(missing)	keep_unknown	1	24487	10646	38	49	76	108	157	294	500.14	99.9
+TG	[u]	[U]	drop		106	46	39.25	54.25	76.75	94	120.75	177	243.6	
+TG	mmol/l	mmol/L	convert	88.57	49	26	0.648	0.8	1.1	1.4	1.9	234	243	91.8
+TG	l	L	drop		<20	<20								
+TG	mg	mg	drop		<20	<20								
+TG	[iu]/l	[iU]/L	drop		<20	<20								
+TG	mg/(24.h)	mg/(24.h)	drop		<20	<20								
+TG	mmol	mmol	drop		<20	<20								
+TG	10*-3.eq/l	10*-3.eq/L	drop		<20	<20								
+TG	{cells}/ul	{cells}/uL	drop		<20	<20								
+TG_FASTING	mg/dl	mg/dL	keep	1	8269	2497	38	50	78	110	161	288	500	100.0
+TG_FASTING	no matching concept	No matching concept	keep_unknown	1	<20	<20								100.0
+TG_FASTING	l	L	drop		<20	<20								

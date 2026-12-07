@@ -107,6 +107,12 @@ aou-phenotype \
     --definitions "${REPO}"/config/aou_phenotype_definitions.tsv               \
     --out-prefix "${WORKING_DIR}"/data/raw/aou_pheno
 
+# QC on measurements
+python "${REPO}"/src/aou_measurements_qc.py                                    \
+    --measurements "${WORKING_DIR}"/data/raw/aou_pheno.measurements.tsv.gz     \
+    --out-prefix "${REPO}"/data/raw/aou_meas_qc                                \
+    --cleaned-out "${WORKING_DIR}"/data/processed/aou_measurements_clean.tsv.gz
+
 # Register each finished result to be moved into OUTPUT once the whole
 # script has completed without error.
 MOVE_FROM+=("${WORKING_DIR}/")
