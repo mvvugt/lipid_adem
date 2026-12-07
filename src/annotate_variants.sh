@@ -9,6 +9,8 @@ a reference FASTA). Steps (-s):
   clinvar   [local] query ClinVar for the genes (-d, -D) -> CLINVAR
   vep       [snellius] vep_extract.sh with sbatch --wait (-V, -X) -> VEP
   annotate  [snellius] write config/annotation.toml and run var-annot
+  selected  append data/raw/selected_variants.tsv (SelectedGoF) to the
+            output; run it after every annotate (-s annotate,selected)
 clinvar and vep are skipped when their output exists, unless -f.
 Default paths come from src/annotation_constants.py.
 
@@ -27,7 +29,8 @@ EOF
 . shflags
 # empty path defaults: filled from annotation_constants.py after parsing
 # comma-separated: the Mac's BSD getopt fails on values with spaces
-DEFINE_string 'steps' 'clinvar,annotate' 'Steps: clinvar,vep,annotate' 's'
+DEFINE_string 'steps' 'clinvar,annotate' \
+    'Steps: clinvar,vep,annotate,selected' 's'
 DEFINE_string 'sources' 'clinvar,vep,am,gof' \
     'Sources in the config: clinvar plus any of vep,am,gof' 'S'
 DEFINE_boolean 'force' false 'Redo clinvar/vep if their output exists' 'f'
@@ -119,9 +122,10 @@ run_step() {
 # only known steps and sources
 for step in "${STEPS[@]}"; do
     case "${step}" in
-        clinvar|vep|annotate) ;;
+        clinvar|vep|annotate|selected) ;;
         *)
-            log_error "unknown step '${step}' (clinvar, vep, annotate)"
+            log_error \
+                "unknown step '${step}' (clinvar, vep, annotate, selected)"
             exit 1
             ;;
     esac
@@ -154,10 +158,11 @@ readonly GOF="${FLAGS_gof:-${DEFAULT[gof]}}"
 readonly REFERENCE="${FLAGS_reference:-${DEFAULT[reference]}}"
 check_file_readable "${GENES}"
 # decide once which steps run (0 = run, shflags convention)
-DO_CLINVAR=1; DO_VEP=1; DO_ANNOTATE=1
+DO_CLINVAR=1; DO_VEP=1; DO_ANNOTATE=1; DO_SELECTED=1
 if run_step clinvar "${CLINVAR}"; then DO_CLINVAR=0; fi
 if run_step vep "${VEP}"; then DO_VEP=0; fi
 if run_step annotate; then DO_ANNOTATE=0; fi
+if run_step selected; then DO_SELECTED=0; fi
 if (( DO_CLINVAR == 0 )); then
     check_file_readable "${VCV_DB}"
     check_file_readable "${RCV_DB}"
@@ -177,6 +182,10 @@ if (( DO_ANNOTATE == 0 )); then
     if [[ " ${SOURCES[*]} " =~ \ (vep|am|gof)\  ]]; then
         check_file_readable "${REFERENCE}"
     fi
+fi
+if (( DO_SELECTED == 0 )); then
+    check_file_readable "${ROOT}/data/raw/selected_variants.tsv"
+    if (( DO_ANNOTATE != 0 )); then check_file_readable "${OUTPUT}"; fi
 fi
 log_info "root: ${ROOT}; steps: ${STEPS[*]}; sources: ${SOURCES[*]}"
 log_info "gene list: ${GENES}"
@@ -232,4 +241,14 @@ if (( DO_ANNOTATE == 0 )); then
     RUNLOG_SCRIPT_ID="var_annot_run"                                          \
         in_env var-annot run --config "${CONFIG}" --root "${ROOT}" --force
     log_info "annotate: wrote ${OUTPUT%.tsv.gz}.*"
+fi
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+# SELECTED
+
+if (( DO_SELECTED == 0 )); then
+    # hand-picked GoF sites; replaces earlier selected rows (idempotent)
+    in_env python3 "${HELPER}" selected --root "${ROOT}" --variants "${OUTPUT}"
+    log_info "selected: appended to ${OUTPUT}"
 fi

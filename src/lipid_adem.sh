@@ -176,9 +176,10 @@ submit_marvel_runs() {
 # data/processed/lipid_varannot_variants.tsv.gz (+ var_annot side files)
 # [local] query ClinVar for the genes (clinvar-build env)
 "${ROOT}"/src/annotate_variants.sh -s clinvar -v
-# [snellius] VEP extract (SLURM job, waits) and annotation, all sources;
+# [snellius] VEP extract (SLURM job, waits) and annotation, all sources,
+# then the 3 CETP SelectedGoF sites (data/raw/selected_variants.tsv);
 # copy data/raw/clinvar_varannot_export.tsv.gz to Snellius first
-"${ROOT}"/src/annotate_variants.sh -s vep,annotate -v
+"${ROOT}"/src/annotate_variants.sh -s vep,annotate,selected -v
 
 # Previous annotation (data/processed/lipid_annotated_variants.tsv.gz), kept
 # for the comparison in docs/carrier_counts_rerun.md:

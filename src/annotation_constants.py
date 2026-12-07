@@ -67,6 +67,10 @@ class AnnotationSettings:
     }
     # AlphaMissense classes kept
     AM_CLASSES: tuple[str, ...] = ("likely_pathogenic",)
+    # hand-picked CETP GoF sites appended after var_annot (``selected``)
+    SELECTED_SOURCE: str = "SelectedGoF"
+    # their alleles are not normalised by var_annot
+    SELECTED_NORM_STATUS: str = "not_checked"
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -86,6 +90,8 @@ class ProjectPaths:
     CONFIG: str = "config/annotation.toml"
     # var_annot writes its side files next to this
     OUTPUT: str = "data/processed/lipid_varannot_variants.tsv.gz"
+    # sites appended to OUTPUT by ``annotation_files.py selected``
+    SELECTED: str = "data/raw/selected_variants.tsv"
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

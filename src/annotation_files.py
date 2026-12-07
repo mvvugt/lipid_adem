@@ -11,6 +11,9 @@ Subcommands:
 - ``config``: write the var_annot config from `AnnotationSettings`:
   ClinVar, plus VEP (PTV), AM and GoF when given (these need
   ``--reference``). Paths inside the root are written relative to it.
+- ``selected``: append the hand-picked GoF sites
+  (``data/raw/selected_variants.tsv``, source ``SelectedGoF``) to the
+  var_annot output; rerunning replaces them (same bytes).
 
 Adapted from rv_gen. Exit codes: 0 ok; 1 input or config error.
 """
@@ -22,6 +25,7 @@ Adapted from rv_gen. Exit codes: 0 ok; 1 input or config error.
 from __future__ import annotations
 
 import argparse
+import csv
 import gzip
 import os
 import shutil
@@ -48,6 +52,9 @@ except ImportError:  # pragma: no cover
 # CONSTANTS, ERRORS AND CONTAINERS
 
 GENE_COL = "gene"
+# selected_variants.tsv columns used; var_annot output columns filled
+SELECTED_COLS: tuple[str, ...] = ("chr", "pos", "a1", "a2", "source", "gene")
+VARIANT_ID_SEP = ":"
 # `paths` names, in output order (project files, then resources)
 PROJECT_PATHS: tuple[tuple[str, str], ...] = (
     ("genes", ProjectPaths.GENES),
@@ -268,6 +275,103 @@ def annotation_config(
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+# SELECTED GOF VARIANTS
+
+def _read_tsv(path: Path) -> pd.DataFrame:
+    """Read a TSV as strings, as written (no NA parsing, no quoting)."""
+    return pd.read_csv(
+        path, sep="\t", dtype=str, keep_default_na=False,
+        quoting=csv.QUOTE_NONE,
+    )
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+def selected_rows(selected: Path, columns: list[str]) -> pd.DataFrame:
+    """Return the selected sites as var_annot output rows.
+
+    Parameters
+    ----------
+    selected : `pathlib.Path`
+        Hand-made list with `SELECTED_COLS` (other columns are ignored),
+        every row of source `AnnotationSettings.SELECTED_SOURCE`.
+    columns : `list` [`str`]
+        Columns of the var_annot output.
+
+    Returns
+    -------
+    rows : `pd.DataFrame`
+        One row per site in `columns`: ``variant_id`` (chr:pos:a1:a2),
+        the site, gene, source, `AnnotationSettings.LABEL`, the
+        ``*_orig`` copies and ``norm_status`` set; the rest empty.
+
+    Raises
+    ------
+    InputError
+        If a column is missing or a row has another source.
+    """
+    settings = AnnotationSettings
+    table = _read_tsv(selected)
+    missing = [c for c in SELECTED_COLS if c not in table.columns]
+    if missing:
+        raise InputError(f"{selected}: missing columns: {', '.join(missing)}")
+    other = sorted(set(table["source"]) - {settings.SELECTED_SOURCE})
+    if other:
+        raise InputError(
+            f"{selected}: sources other than {settings.SELECTED_SOURCE}: "
+            f"{', '.join(other)}")
+    rows = pd.DataFrame("", index=table.index, columns=columns)
+    for col in SELECTED_COLS:
+        rows[col] = table[col]
+    rows["variant_id"] = table[["chr", "pos", "a1", "a2"]].agg(
+        VARIANT_ID_SEP.join, axis=1)
+    rows["label"] = settings.LABEL
+    for col in ("pos", "a1", "a2"):
+        rows[f"{col}_orig"] = table[col]
+    rows["norm_status"] = settings.SELECTED_NORM_STATUS
+    return rows[columns]
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+def add_selected(variants: Path, selected: Path) -> int:
+    """Append the selected sites to the var_annot output, in place.
+
+    Parameters
+    ----------
+    variants : `pathlib.Path`
+        var_annot main output (``.tsv.gz``). Earlier selected rows are
+        dropped first, so a rerun gives the same bytes.
+    selected : `pathlib.Path`
+        Hand-made list (see `selected_rows`).
+
+    Returns
+    -------
+    n_rows : `int`
+        Number of selected rows written.
+
+    Raises
+    ------
+    InputError
+        If the selected list cannot be used (`variants` is unchanged).
+    FileNotFoundError
+        If a file does not exist.
+    """
+    table = _read_tsv(variants)
+    rows = selected_rows(selected, list(table.columns))
+    kept = table[table["source"] != AnnotationSettings.SELECTED_SOURCE]
+    out = pd.concat([kept, rows], ignore_index=True)
+    handle, temp = tempfile.mkstemp(
+        dir=variants.parent, prefix=f".{variants.name}_", suffix=".tsv")
+    os.close(handle)
+    try:
+        out.to_csv(temp, sep="\t", index=False, quoting=csv.QUOTE_NONE,
+                   lineterminator="\n")
+        gzip_file(Path(temp), variants)
+    finally:
+        Path(temp).unlink(missing_ok=True)
+    return len(rows)
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # CLI
 
 def _init_cmd_args() -> argparse.ArgumentParser:
@@ -301,6 +405,16 @@ def _init_cmd_args() -> argparse.ArgumentParser:
         ("reference", "Reference FASTA (needed with --vep/--am/--gof)."),
     ):
         config.add_argument(f"--{name}", type=Path, default=None, help=what)
+    selected = commands.add_parser(
+        "selected", help="Append the selected GoF sites to the output.")
+    selected.add_argument("--root", type=Path, required=True,
+                          help="Project root (default file locations).")
+    selected.add_argument(
+        "--variants", type=Path, default=None,
+        help=f"var_annot output (default: ROOT/{ProjectPaths.OUTPUT}).")
+    selected.add_argument(
+        "--selected", type=Path, default=None,
+        help=f"Selected sites (default: ROOT/{ProjectPaths.SELECTED}).")
     return parser
 
 
@@ -340,6 +454,11 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "paths":
             for name, path in default_paths(args.root):
                 print(f"{name}\t{path}")
+        elif args.command == "selected":
+            variants = args.variants or args.root / ProjectPaths.OUTPUT
+            n_rows = add_selected(
+                variants, args.selected or args.root / ProjectPaths.SELECTED)
+            log_info(f"selected: {n_rows} rows appended to {variants}")
         else:
             _write_config(args)
     except (InputError, ConfigError, FileNotFoundError) as exc:
