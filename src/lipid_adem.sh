@@ -34,8 +34,12 @@ readonly MARVEL_APOE_RUN="${ROOT}/data/temp/marvel_apoe"
 # analysis, subset, stage (final|associate), prefix, config
 readonly MARVEL_RUNS="${ROOT}/data/raw/marvel_runs.tsv"
 
+# DIRECTORIES
+DATA_DIR="/gpfs/work2/0/aus20644/data"
+REF_DIR="${DATA_DIR}/resources/human_genome/b38"
+LOF_DIR="${DATA_DIR}/ukbiobank/genetics/b38/lof"
 
-# -----------------------------------------------------------------------
+
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # Submit the marvel runs of one analysis in MARVEL_RUNS.
 #
@@ -169,23 +173,31 @@ submit_marvel_runs() {
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # VARIANT ANNOTATION
 
-# var_annot from the gene list only (as rv_gen): ClinVar P/LP (RCV, no
-# condition filter; overall VUS/B/LB dropped), PTV (canonical, LOFTEE HC),
-# AM likely_pathogenic, GoFCards. Settings and paths:
-# src/annotation_constants.py; output
-# data/processed/lipid_varannot_variants.tsv.gz (+ var_annot side files)
-# [local] query ClinVar for the genes (clinvar-build env)
-"${ROOT}"/src/annotate_variants.sh -s clinvar -v
-# [snellius] VEP extract (SLURM job, waits) and annotation, all sources,
-# then the 3 CETP SelectedGoF sites (data/raw/selected_variants.tsv);
-# copy data/raw/clinvar_varannot_export.tsv.gz to Snellius first
-"${ROOT}"/src/annotate_variants.sh -s vep,annotate,selected -v
+
+# var_annot from the gene list only: ClinVar P/LP (RCV, no condition filter;
+# overall VUS/B/LB dropped), PTV (canonical, LOFTEE HC), AM likely_pathogenic,
+# GoFCards.
+
+#
+# [snellius] query ClinVar for the genes, VEP extract (SLURM job, waits) and
+# annotation, all sources, 3 CETP GoF sites (data/raw/selected_variants.tsv);
+"${ROOT}"/src/annotate_variants.sh                                             \
+    -s clinvar,vep,annotate,selected                                           \
+    -r "${ROOT}"                                                               \
+    -g "${ROOT}"/data/raw/gene_list.txt                                        \
+    -c "${ROOT}"/data/raw/lipid_clinvar_variants.tsv.gz                        \
+    -d "${DATA_DIR}"/resources/clinvar/clinvar_vcv_261031.db                   \
+    -D "${DATA_DIR}"/resources/clinvar/clinvar_rcv_261031.db                   \
+    -e "${ROOT}"/data/temp/vep_varannot_gene_csq.tsv.gz                        \
+    -a "${DATA_DIR}"/resources/annotations/AlphaMissense_hg38.sorted.tsv.bgz   \
+    -G "${DATA_DIR}"/resources/annotations/gofcards_hg38.tsv.bgz               \
+    -R "${REF_DIR}"/Homo_sapiens.GRCh38.dna.primary_assembly.fa.gz             \
+    --env var_annot --clinvar_env var_annot -v
 
 # Previous annotation (data/processed/lipid_annotated_variants.tsv.gz), kept
 # for the comparison in docs/carrier_counts_rerun.md:
 # [snellius] VEP/LOFTEE consequences per gene, region read from the
 # indexed per-chromosome VEP VCFs (-p pattern with {chrom})
-LOF_DIR="/projects/0/aus20644/data/ukbiobank/genetics/b38/lof"
 sbatch "${ROOT}"/src/vep_extract.sh -r "${ROOT}" -o "${ROOT}"/data/temp        \
     -d "${LOF_DIR}" -g "${ROOT}"/data/raw/gene_list.txt                        \
     -p "chr{chrom}_merged_vep.vcf.gz" -v
@@ -228,9 +240,6 @@ run_mamba biomed-api "${ROOT}"/src/combine_variants.py
 # list full-sample vcf-files for some genes; exclude one of the chr1 genes
 realpath "${ROOT}"/../cetp_marvel/data/temp/*plink*vcf.gz |
     grep -v PCSK9 > "${ROOT}"/data/raw/plink_gene_vcfs.txt
-DATA_DIR="/gpfs/work2/0/aus20644/data"
-REF_DIR="${DATA_DIR}/resources/human_genome/b38"
-LOF_DIR="${DATA_DIR}/ukbiobank/genetics/b38/lof"
 
 # [snellius] collapse the two forms per variant (no merge on conflict) into
 # data/temp/<GENE>_variant_extraction.tsv.gz
@@ -346,7 +355,7 @@ run_mamba var_annot "${ROOT}"/src/combine_carrier_counts.py
 # and list them in marvel_results.tsv; then rerun MERGE and INTERMEDIATE
 # MATCH, so matched_variants.tsv.gz and matched_burden.tsv.gz hold both
 run_mamba biomed-api "${ROOT}"/src/marvel_results_table.py --ancestry MULTI
-# TODO script should be completely linear, here we go back (rerun merge and 
+# TODO script should be completely linear, here we go back (rerun merge and
 # intermediate match), so please update
 
 
