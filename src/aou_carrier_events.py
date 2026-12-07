@@ -8,16 +8,18 @@ Inputs:
 
 - ``--events``: the wide events file of ``aou_events.py`` (columns
   ``<O>_status``: 1 case, 0 control, empty excluded);
-- ``--persons``: ``aou-phenotype`` ``<run>.persons.tsv.gz``
-  (``has_whole_genome_variant``);
+- ``--persons`` (optional): ``aou-phenotype`` ``<run>.persons.tsv.gz``
+  (``has_whole_genome_variant``); without it the population is every
+  events person (carriers have WGS anyway, so the counts only differ
+  if the flag is wrong);
 - ``--carriers``: ``aou-aggregate`` ``<run>.<label>.aggregate.tsv.gz``
   (``person_id`` plus one allele-count column per category, persons
   with at least one allele).
 
 Rules:
 
-- population: persons in the events file with WGS; carriers outside
-  it are ignored (logged);
+- population: persons in the events file (with WGS, if ``--persons``;
+  none with WGS is an error); carriers outside it are ignored (logged);
 - carrier: allele count >= 1 in the category;
 - ``CV_DEATH`` is never used (too few recorded causes of death);
 - counts 1 to ``--min-count`` - 1 are written as ``<N``.
@@ -290,8 +292,10 @@ def _init_cmd_args() -> argparse.ArgumentParser:
     add = parser.add_argument
     add("--events", required=True,
         help="aou_events.py wide events file (local or gs://)")
-    add("--persons", required=True,
-        help="aou-phenotype <run>.persons.tsv.gz (local or gs://)")
+    add("--persons",
+        help="aou-phenotype <run>.persons.tsv.gz (local or gs://): "
+        "restrict to has_whole_genome_variant; default: no filter "
+        "(carriers have WGS anyway)")
     add("--carriers", required=True,
         help="aou-aggregate <run>.<label>.aggregate.tsv.gz "
         "(local or gs://)")
@@ -330,11 +334,19 @@ def run(args: argparse.Namespace) -> None:
     outcomes = select_outcomes(list(events.columns), args.outcome)
     carriers = read_carriers(args.carriers)
     categories = select_categories(list(carriers.columns), args.category)
-    wgs = read_wgs_ids(args.persons)
-    pop = events.loc[events.index.isin(wgs), outcomes]
+    if args.persons:
+        wgs = read_wgs_ids(args.persons)
+        pop = events.loc[events.index.isin(wgs), outcomes]
+        _LOG.info("population (events and WGS): %d of %d in the events "
+                  "file", len(pop), len(events))
+        if pop.empty:
+            raise CarrierEventsError(
+                f"{args.persons}: no events person has "
+                "has_whole_genome_variant true; leave out --persons")
+    else:
+        pop = events[outcomes]
+        _LOG.info("population (events, no WGS filter): %d", len(pop))
     outside = (~carriers.index.isin(pop.index)).sum()
-    _LOG.info("population (events and WGS): %d of %d in the events file",
-              len(pop), len(events))
     _LOG.info("carriers file: %d persons, %d outside the population "
               "(ignored)", len(carriers), outside)
     write_table(counts_table(pop, carriers[categories], args.min_count),

@@ -142,12 +142,13 @@ CARRIERS_PREFIX="${WORKSPACE_BUCKET:?run aou-init first}/lipid_adem/carriers"
     -M "${REPO}"/data/processed/aou_carriers                                   \
     -n "${CARRIER_NAME}" -l label -m all -v
 
-# outcome counts by carrier status (masked; no CV_DEATH)
+# outcome counts by carrier status (masked; no CV_DEATH). No --persons:
+# has_whole_genome_variant is 0 for everyone in this CDR, and carriers
+# have WGS anyway.
 AOU_CARRIERS="${WB_DIR}/data/processed/aou_carriers/"\
 "${CARRIER_NAME}.lipids.aggregate.tsv.gz"
 python "${REPO}"/src/aou_carrier_events.py                                     \
     --events "${WORKING_DIR}"/data/processed/aou_events.tsv.gz                 \
-    --persons "${WORKING_DIR}"/data/raw/aou_pheno.persons.tsv.gz               \
     --carriers "${AOU_CARRIERS}"                                               \
     --out-prefix "${REPO}"/data/temp/aou_carrier_events
 
