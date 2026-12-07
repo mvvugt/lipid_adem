@@ -1,0 +1,218 @@
+phenotype	kind	vocabulary	code	match	include	note
+HDL_C	measurement	LOINC	2085-9	exact	include	Cholesterol in HDL [Mass/volume] in Serum or Plasma
+HDL_C	measurement	LOINC	12771-2	exact	include	Cholesterol in HDL [Presence] in Serum or Plasma by Electrophoresis
+HDL_C	measurement	LOINC	49130-8	exact	include	Cholesterol in HDL [Mass/volume] in Serum or Plasma by Electrophoresis
+HDL_C	measurement	LOINC	18263-4	exact	include	Cholesterol in HDL [Mass/volume] in Serum or Plasma ultracentrifugate
+HDL_C	measurement	LOINC	14646-4	exact	include	Cholesterol in HDL [Moles/volume] in Serum or Plasma
+LDL_C	measurement	LOINC	13457-7	exact	include	Cholesterol in LDL [Mass/volume] in Serum or Plasma by calculation
+LDL_C	measurement	LOINC	2089-1	exact	include	Cholesterol in LDL [Mass/volume] in Serum or Plasma
+LDL_C	measurement	LOINC	18262-6	exact	include	Cholesterol in LDL [Mass/volume] in Serum or Plasma by Direct assay
+LDL_C	measurement	LOINC	49132-4	exact	include	Cholesterol in LDL [Mass/volume] in Serum or Plasma by Electrophoresis
+LDL_C	measurement	LOINC	12773-8	exact	include	Cholesterol in LDL [Units/volume] in Serum or Plasma by Electrophoresis
+LDL_C	measurement	LOINC	18261-8	exact	include	Cholesterol in LDL [Mass/volume] in Serum or Plasma ultracentrifugate
+LDL_C	measurement	LOINC	39469-2	exact	include	Cholesterol in LDL [Moles/volume] in Serum or Plasma by calculation
+TG	measurement	LOINC	2571-8	exact	include	Triglyceride [Mass/volume] in Serum or Plasma
+TG	measurement	LOINC	3043-7	exact	include	Triglyceride [Mass/volume] in Blood
+TG	measurement	LOINC	14927-8	exact	include	Triglyceride [Moles/volume] in Serum or Plasma
+TG_FASTING	measurement	LOINC	3048-6	exact	include	Triglyceride [Mass/volume] in Serum or Plasma --fasting
+TG	measurement	LOINC	12951-0	exact	include	Triglyceride [Mass/volume] in Serum or Plasma by calculation
+TG_FASTING	measurement	LOINC	1644-4	exact	include	Triglyceride [Mass/volume] in Serum or Plasma --12 hours fasting
+TG	measurement	LOINC	70218-3	exact	include	Triglyceride [Moles/volume] in Blood
+AD	condition	SNOMED	26929004	descendants	include	Alzheimer's disease
+AD	condition	SNOMED	79341000119107	exact	exclude	Mixed dementia: counts in DEM_ALL, not AD
+AD	condition	ICD9CM	331.0	exact	include	Alzheimer's disease
+AD_FH	condition	SNOMED	394877006	exact	include	FH: Alzheimer's disease
+AD	condition	ICD10CM	G30	prefix	include	Alzheimer's disease
+DEATH_ALL	death				include	all-cause death
+CV_DEATH	death	ICD10CM	I	prefix	include	circulatory system I00-I99 (cause_source_concept_id)
+CV_DEATH	death	ICD9CM	39	prefix	include	circulatory 390-399
+CV_DEATH	death	ICD9CM	40	prefix	include	circulatory 401-405
+CV_DEATH	death	ICD9CM	41	prefix	include	circulatory 410-417
+CV_DEATH	death	ICD9CM	42	prefix	include	circulatory 420-429
+CV_DEATH	death	ICD9CM	43	prefix	include	circulatory 430-438
+CV_DEATH	death	ICD9CM	44	prefix	include	circulatory 440-449
+CV_DEATH	death	ICD9CM	45	prefix	include	circulatory 451-459
+CV_DEATH	death	SNOMED	49601007	descendants	include	Disorder of cardiovascular system (cause_concept_id)
+APOA1	measurement	LOINC	1869-7	exact	include	Apolipoprotein A-I [Mass/volume] in Serum or Plasma
+APOB	measurement	LOINC	1884-6	exact	include	Apolipoprotein B [Mass/volume] in Serum or Plasma
+APOB	measurement	LOINC	1871-3	exact	include	Apolipoprotein B-100 [Mass/volume] in Serum or Plasma
+DEM_ALL	condition	SNOMED	52448006	descendants	include	Dementia
+DEM_ALL	condition	SNOMED	26929004	descendants	include	Alzheimer's disease
+DEM_ALL	condition	ICD9CM	331.0	exact	include	Alzheimer's disease
+DEM_ALL	condition	SNOMED	10171000132106	exact	include	Behavioral and psychological symptoms of dementia
+DEM_ALL	condition	ICD10CM	G31.83	exact	include	Neurocognitive disorder with Lewy bodies
+DEM_ALL	condition	SNOMED	58756001	exact	exclude	Huntington's chorea
+DEM_ALL	condition	SNOMED	80098002	exact	include	Diffuse Lewy body disease
+DEM_ALL	condition	ICD10CM	G31.1	exact	include	Senile degeneration of brain, not elsewhere classified
+DEM_ALL	condition	ICD9CM	331.82	exact	include	Dementia with lewy bodies
+DEM_ALL	condition	ICD10CM	F03	prefix	include	Unspecified dementia
+DEM_ALL	condition	ICD9CM	291.2	exact	include	Alcohol-induced persisting dementia
+DEM_ALL	condition	SNOMED	792004	exact	include	Creutzfeldt-Jakob disease
+DEM_ALL	condition	ICD9CM	290.9	exact	exclude	Unspecified senile psychotic condition
+DEM_ALL	condition	ICD9CM	331.2	exact	include	Senile degeneration of brain
+DEM_ALL	condition	ICD10CM	I67.3	exact	include	Progressive vascular leukoencephalopathy
+DEM_ALL	condition	ICD9CM	294.1	prefix	include	Dementia in conditions classified elsewhere
+DEM_ALL	condition	ICD10CM	G30	prefix	include	Alzheimer's disease
+DEM_ALL	condition	ICD9CM	331.1	prefix	include	Frontotemporal dementia
+DEM_ALL	condition	SNOMED	135811000119107	exact	include	Lewy body dementia with behavioral disturbance
+DEM_ALL	condition	ICD10CM	F01	prefix	include	Vascular dementia
+DEM_ALL	condition	ICD10CM	F02	prefix	include	Dementia in other diseases classified elsewhere
+DEM_ALL	condition	ICD9CM	046.1	prefix	include	Jakob-Creutzfeldt disease
+DEM_ALL	condition	ICD9CM	290	prefix	include	Dementias
+DEM_ALL	condition	ICD9CM	290.8	exact	exclude	Other specified senile psychotic conditions
+DEM_ALL	condition	SNOMED	715807002	exact	include	Familial Creutzfeldt-Jakob
+DEM_ALL	condition	SNOMED	788862002	exact	include	Agitation due to dementia
+DEM_ALL	condition	ICD10CM	G31.0	prefix	include	Frontotemporal dementia
+DEM_ALL	condition	ICD9CM	294.2	prefix	include	Dementia, unspecified
+DEM_ALL	condition	ICD10CM	A81.0	prefix	include	Creutzfeldt-Jakob disease
+DEM_ALL_FH	condition	SNOMED	429961000	exact	include	Family history of dementia
+DEM_ALL_FH	condition	SNOMED	394877006	exact	include	FH: Alzheimer's disease
+DEM_ALL_FH	condition	SNOMED	433278001	exact	include	Family history of presenile dementia
+DEM_ALL_FH	condition	SNOMED	160325007	exact	include	FH: Senile dementia
+DEM_FTD	condition	SNOMED	230270009	descendants	include	Frontotemporal dementia
+DEM_FTD	condition	ICD9CM	331.1	prefix	include	Frontotemporal dementia
+DEM_FTD	condition	SNOMED	230273006	exact	include	Frontotemporal degeneration
+DEM_FTD	condition	ICD10CM	G31.0	prefix	include	Frontotemporal dementia
+DEM_VASC	condition	SNOMED	429998004	descendants	include	Vascular dementia
+DEM_VASC	condition	ICD10CM	I67.3	exact	include	Progressive vascular leukoencephalopathy
+DEM_VASC	condition	ICD9CM	290.4	prefix	include	Vascular dementia
+DEM_VASC	condition	ICD10CM	F01	prefix	include	Vascular dementia
+CHD	condition	SNOMED	53741008	descendants	include	Coronary arteriosclerosis
+CHD	condition	SNOMED	194828000	exact	exclude	Angina pectoris
+CHD	condition	SNOMED	4557003	exact	exclude	Preinfarction syndrome
+CHD	condition	ICD9CM	412	exact	include	Old myocardial infarction
+CHD	condition	ICD10CM	I21.A1	exact	exclude	Myocardial infarction type 2
+CHD	condition	SNOMED	16837681000119104	exact	exclude	Myocardial infarction due to demand ischemia
+CHD	condition	ICD9CM	411.1	exact	exclude	Intermediate coronary syndrome
+CHD	condition	SNOMED	22298006	descendants	include	Myocardial infarction
+CHD	condition	ICD10CM	I25	prefix	include	Chronic ischemic heart disease
+CHD	condition	SNOMED	414545008	descendants	include	Ischemic heart disease
+CHD	condition	SNOMED	233819005	exact	exclude	Stable angina
+CHD	condition	SNOMED	194821006	exact	include	Coronary thrombosis not resulting in myocardial infarction
+CHD	condition	SNOMED	87343002	exact	exclude	Prinzmetal angina
+CHD	condition	ICD10CM	I25.42	exact	exclude	Coronary artery dissection
+CHD	condition	ICD10CM	I25.811	exact	exclude	Atherosclerosis of native coronary artery of transplanted heart without angina pectoris
+CHD	condition	SNOMED	59021001	exact	exclude	Angina decubitus
+CHD	condition	ICD10CM	I25.41	exact	exclude	Coronary artery aneurysm
+CHD	condition	SNOMED	827164008	exact	include	Delayed postmyocardial infarction pericarditis
+CHD	condition	SNOMED	194868001	exact	include	Thrombosis of atrium, auricular appendage, and ventricle due to and following acute myocardial infarction
+CHD	condition	SNOMED	697976003	exact	exclude	Coronary microvascular dysfunction
+CHD	condition	SNOMED	300995000	exact	exclude	Exercise-induced angina
+CHD	condition	SNOMED	371807002	exact	exclude	Atypical angina
+CHD	condition	ICD10CM	I21	prefix	include	Acute myocardial infarction
+CHD	condition	SNOMED	78741000119103	exact	include	Acute coronary artery occlusion not resulting in myocardial infarction
+CHD	condition	ICD10CM	I25.85	exact	exclude	Chronic coronary microvascular dysfunction
+CHD	condition	ICD9CM	414.12	exact	exclude	Dissection of coronary artery
+CHD	condition	SNOMED	315025001	exact	exclude	Refractory angina
+CHD	condition	SNOMED	444855007	exact	exclude	Arteriosclerosis of coronary artery bypass graft of transplanted heart
+CHD	condition	ICD9CM	414.06	exact	exclude	Coronary atherosclerosis of native coronary artery of transplanted heart
+CHD	condition	SNOMED	233885007	exact	include	Post-infarction pericarditis
+CHD	condition	ICD10CM	I25.812	exact	exclude	Atherosclerosis of bypass graft of coronary artery of transplanted heart without angina pectoris
+CHD	condition	ICD9CM	414.11	exact	exclude	Aneurysm of coronary vessels
+CHD	condition	ICD10CM	I25.759	exact	exclude	Atherosclerosis of native coronary artery of transplanted heart with unspecified angina pectoris
+CHD	condition	SNOMED	85284003	exact	exclude	Angina, class III
+CHD	condition	SNOMED	314116003	exact	exclude	Post infarct angina
+CHD	condition	ICD10CM	I25.750	exact	exclude	Atherosclerosis of native coronary artery of transplanted heart with unstable angina
+CHD	condition	ICD9CM	414	prefix	include	Other forms of chronic ischemic heart disease
+CHD	condition	ICD10CM	I25.758	exact	exclude	Atherosclerosis of native coronary artery of transplanted heart with other forms of angina pectoris
+CHD	condition	SNOMED	194863005	exact	include	Atrial septal defect due to and following acute myocardial infarction
+CHD	condition	SNOMED	233846000	exact	include	Post-infarction ventricular septal defect
+CHD	condition	ICD9CM	410	prefix	include	Acute myocardial infarction
+CHD	condition	ICD9CM	414.07	exact	exclude	Coronary atherosclerosis of bypass graft (artery) (vein) of transplanted heart
+CHD	condition	ICD10CM	I25.768	exact	exclude	Atherosclerosis of bypass graft of coronary artery of transplanted heart with other forms of angina pectoris
+CHD	condition	SNOMED	429559004	exact	exclude	Typical angina
+CHD	condition	SNOMED	194865003	exact	include	Rupture of cardiac wall without hemopericardium as current complication following acute myocardial infarction
+CHD	condition	SNOMED	41334000	exact	exclude	Angina, class II
+CHD	condition	ICD10CM	I25.760	exact	exclude	Atherosclerosis of bypass graft of coronary artery of transplanted heart with unstable angina
+CHD	condition	ICD10CM	I21.B	exact	exclude	Myocardial infarction with coronary microvascular dysfunction
+CHD	condition	ICD10CM	I25.769	exact	exclude	Atherosclerosis of bypass graft of coronary artery of transplanted heart with unspecified angina pectoris
+CHD	condition	SNOMED	233821000	exact	exclude	New onset angina
+CHD	condition	SNOMED	371806006	exact	exclude	Progressive angina
+CHD	condition	SNOMED	71023004	exact	include	Pericarditis secondary to acute myocardial infarction
+CHD	condition	ICD10CM	I25.751	exact	exclude	Atherosclerosis of native coronary artery of transplanted heart with angina pectoris with documented spasm
+CHD	condition	ICD9CM	411	prefix	include	Other acute and subacute forms of ischemic heart disease
+CHD	condition	SNOMED	61490001	exact	exclude	Angina, class I
+CHD	condition	SNOMED	879955009	exact	exclude	Myocardial infarction with non-obstructive coronary artery
+CHD	condition	SNOMED	89323001	exact	exclude	Angina, class IV
+CHD	condition	SNOMED	164867002	exact	include	EKG: old myocardial infarction
+CHD	condition	SNOMED	194867006	exact	include	Rupture of papillary muscle as current complication following acute myocardial infarction
+CHD	condition	SNOMED	371809004	exact	exclude	Recurrent angina following placement of coronary artery stent
+CHD	condition	SNOMED	703273002	exact	include	Heart failure with reduced ejection fraction due to coronary artery disease
+CHD	condition	SNOMED	791000119109	exact	exclude	Angina associated with type 2 diabetes mellitus
+CHD	condition	SNOMED	15960981000119105	exact	include	Mural thrombus of left ventricle following acute myocardial infarction
+CHD	condition	SNOMED	194866002	exact	include	Rupture of chordae tendinae due to and following acute myocardial infarction
+CHD	condition	SNOMED	276517000	exact	exclude	Transient myocardial ischemia of newborn
+CHD	condition	ICD10CM	I25.761	exact	exclude	Atherosclerosis of bypass graft of coronary artery of transplanted heart with angina pectoris with documented spasm
+CHD	condition	ICD10CM	I22	prefix	include	Subsequent ST elevation (STEMI) and non-ST elevation (NSTEMI) myocardial infarction
+CHD	condition	ICD10CM	I23	prefix	include	Certain current complications following ST elevation (STEMI) and non-ST elevation (NSTEMI) myocardial infarction (within the 28 day period)
+CHD	condition	ICD10CM	I24	prefix	include	Other acute ischemic heart diseases
+MI	condition	ICD10CM	I21.A1	exact	exclude	Myocardial infarction type 2
+MI	condition	SNOMED	16837681000119104	exact	exclude	Myocardial infarction due to demand ischemia
+MI	condition	SNOMED	22298006	descendants	include	Myocardial infarction
+MI	condition	ICD10CM	I21	prefix	include	Acute myocardial infarction
+MI	condition	ICD9CM	410	prefix	include	Acute myocardial infarction
+MI	condition	ICD10CM	I21.B	exact	exclude	Myocardial infarction with coronary microvascular dysfunction
+MI	condition	SNOMED	879955009	exact	exclude	Myocardial infarction with non-obstructive coronary artery
+MI	condition	ICD10CM	I22	prefix	include	Subsequent ST elevation (STEMI) and non-ST elevation (NSTEMI) myocardial infarction
+MI	condition	SNOMED	1755008	descendants	exclude	Old myocardial infarction (in MI_HIST)
+MI_HIST	condition	SNOMED	1755008	descendants	include	Old myocardial infarction
+MI_HIST	condition	SNOMED	164867002	exact	include	EKG: old myocardial infarction
+MI_HIST	condition	SNOMED	827164008	exact	include	Delayed postmyocardial infarction pericarditis
+MI_HIST	condition	SNOMED	194868001	exact	include	Thrombosis of atrium, auricular appendage, and ventricle due to and following acute myocardial infarction
+MI_HIST	condition	SNOMED	233885007	exact	include	Post-infarction pericarditis
+MI_HIST	condition	SNOMED	194863005	exact	include	Atrial septal defect due to and following acute myocardial infarction
+MI_HIST	condition	SNOMED	233846000	exact	include	Post-infarction ventricular septal defect
+MI_HIST	condition	SNOMED	194865003	exact	include	Rupture of cardiac wall without hemopericardium as current complication following acute myocardial infarction
+MI_HIST	condition	SNOMED	71023004	exact	include	Pericarditis secondary to acute myocardial infarction
+MI_HIST	condition	SNOMED	194867006	exact	include	Rupture of papillary muscle as current complication following acute myocardial infarction
+MI_HIST	condition	SNOMED	15960981000119105	exact	include	Mural thrombus of left ventricle following acute myocardial infarction
+MI_HIST	condition	SNOMED	194866002	exact	include	Rupture of chordae tendinae due to and following acute myocardial infarction
+MI_HIST	condition	ICD10CM	I25.2	exact	include	Old myocardial infarction (not searched)
+MI_HIST	condition	ICD9CM	412	exact	include	Old myocardial infarction
+MI_T2	condition	ICD10CM	I21.A1	exact	include	Myocardial infarction type 2
+MI_T2	condition	SNOMED	16837681000119104	exact	include	Myocardial infarction due to demand ischemia
+MI_T2	condition	ICD10CM	I21.B	exact	include	Myocardial infarction with coronary microvascular dysfunction
+MI_T2	condition	SNOMED	879955009	exact	include	Myocardial infarction with non-obstructive coronary artery
+ISCH_STROKE	condition	SNOMED	432504007	descendants	include	Cerebral infarction
+ISCH_STROKE	condition	ICD9CM	434.91	exact	include	Cerebral artery occlusion, unspecified with cerebral infarction
+ISCH_STROKE	condition	ICD9CM	434.11	exact	include	Cerebral embolism with cerebral infarction
+ISCH_STROKE	condition	ICD9CM	434.01	exact	include	Cerebral thrombosis with cerebral infarction
+ISCH_STROKE	condition	ICD9CM	433.11	exact	include	Occlusion and stenosis of carotid artery with cerebral infarction
+ISCH_STROKE	condition	SNOMED	422504002	descendants	include	Ischemic stroke
+ISCH_STROKE	condition	SNOMED	70936005	exact	exclude	Multi-infarct dementia, uncomplicated
+ISCH_STROKE	condition	ICD9CM	433.21	exact	include	Occlusion and stenosis of vertebral artery with cerebral infarction
+ISCH_STROKE	condition	ICD9CM	433.01	exact	include	Occlusion and stenosis of basilar artery with cerebral infarction
+ISCH_STROKE	condition	SNOMED	14070001	exact	exclude	Multi-infarct dementia with depression
+ISCH_STROKE	condition	SNOMED	195230003	exact	exclude	Cerebral infarction due to cerebral venous thrombosis, non-pyogenic
+ISCH_STROKE	condition	ICD10CM	I63.6	exact	exclude	Cerebral infarction due to cerebral venous thrombosis, nonpyogenic
+ISCH_STROKE	condition	ICD9CM	433.31	exact	include	Occlusion and stenosis of multiple and bilateral precerebral arteries with cerebral infarction
+ISCH_STROKE	condition	ICD9CM	433.91	exact	include	Occlusion and stenosis of unspecified precerebral artery with cerebral infarction
+ISCH_STROKE	condition	ICD9CM	433.81	exact	include	Occlusion and stenosis of other specified precerebral artery with cerebral infarction
+ISCH_STROKE	condition	SNOMED	10349009	exact	exclude	Multi-infarct dementia with delirium
+ISCH_STROKE	condition	SNOMED	237701005	exact	exclude	Pituitary apoplexy
+ISCH_STROKE	condition	SNOMED	25772007	exact	exclude	Multi-infarct dementia with delusions
+ISCH_STROKE	condition	SNOMED	56267009	exact	exclude	Multi-infarct dementia
+ISCH_STROKE	condition	ICD10CM	I63	prefix	include	Cerebral infarction
+ISCH_STROKE	condition	SNOMED	230287006	exact	exclude	Mixed cortical and subcortical vascular dementia
+ISCH_STROKE	condition	SNOMED	788880006	exact	include	Cerebral ischemic stroke due to dissection of artery
+ISCH_STROKE	condition	SNOMED	788882003	exact	include	Cerebral ischemic stroke due to global hypoperfusion with watershed infarct
+ISCH_STROKE	condition	SNOMED	293671000119109	exact	exclude	Behavioral disturbance due to multi-infarct dementia (dementia, in DEM_VASC)
+ISCH_STROKE	condition	SNOMED	106021000119105	exact	exclude	Multi-infarct dementia due to atherosclerosis (dementia, in DEM_VASC)
+ISCH_STROKE	condition	SNOMED	230285003	exact	exclude	Vascular dementia of acute onset (dementia, in DEM_VASC)
+ISCH_STROKE_HIST	condition	SNOMED	195243003	descendants	include	Sequelae of cerebral infarction
+ISCH_STROKE_HIST	condition	SNOMED	723083001	descendants	include	Late effects of cerebral ischemic stroke
+ISCH_STROKE_HIST	condition	ICD10CM	I69.3	prefix	include	Sequelae of cerebral infarction (not searched)
+ISCH_STROKE_HIST	condition	SNOMED	230699008	descendants	exclude	Pure motor lacunar infarction (acute lacunar stroke, in ISCH_STROKE)
+ISCH_STROKE_HIST	condition	SNOMED	230700009	descendants	exclude	Pure sensory lacunar infarction (acute lacunar stroke, in ISCH_STROKE)
+ISCH_STROKE_HIST	condition	SNOMED	230701008	descendants	exclude	Pure sensorimotor lacunar infarction (acute lacunar stroke, in ISCH_STROKE)
+ISCH_STROKE_HIST	condition	SNOMED	230702001	descendants	exclude	Lacunar ataxic hemiparesis (acute lacunar stroke, in ISCH_STROKE)
+ISCH_STROKE_HIST	condition	SNOMED	230703006	descendants	exclude	Dysarthria-clumsy hand syndrome (acute lacunar stroke, in ISCH_STROKE)
+ISCH_STROKE_HIST	condition	SNOMED	1231168008	exact	exclude	Malignant middle cerebral artery syndrome (acute)
+ISCH_STROKE_HIST	condition	SNOMED	16703821000119101	exact	exclude	Memory deficit due to and following hemorrhagic CVA (not ischaemic)
+ISCH_STROKE_HIST	condition	SNOMED	672471000119105	exact	exclude	Hemiplegia of dominant side due to and following hemorrhagic CVA (not ischaemic)
+ISCH_STROKE_HIST	condition	SNOMED	672491000119106	exact	exclude	Fluency disorder due to and following hemorrhagic CVA (not ischaemic)
+ISCH_STROKE_HIST	condition	SNOMED	672511000119101	exact	exclude	Dysarthria due to and following hemorrhagic CVA (not ischaemic)
+ISCH_STROKE_HIST	condition	SNOMED	672531000119106	exact	exclude	Dysphasia due to and following hemorrhagic CVA (not ischaemic)
+ISCH_STROKE_HIST	condition	SNOMED	672551000119100	exact	exclude	Aphasia due to and following hemorrhagic CVA (not ischaemic)
+ISCH_STROKE_HIST	condition	SNOMED	672571000119109	exact	exclude	Cognitive deficit due to and following hemorrhagic CVA (not ischaemic)
+ISCH_STROKE_HIST	condition	SNOMED	674351000119101	exact	exclude	Apraxia due to and following hemorrhagic CVA (not ischaemic)
