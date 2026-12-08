@@ -378,7 +378,7 @@ class Aou:
     """All of Us settings."""
     # variant sources in the carrier-event counts (aou_carrier_events.py):
     # the aou-aggregate categories <GENE>_<source> that are kept
-    CARRIER_SOURCES: tuple[str, ...] = ("am", "ptv", "am_ptv")
+    CARRIER_SOURCES: tuple[str, ...] = ("am", "ptv", "am_ptv", "selectedgof")
 
 
 class Apoe:
