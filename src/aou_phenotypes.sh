@@ -137,13 +137,13 @@ python "${REPO}"/src/aou_measurements_inspect.py                               \
 # the before/after-QC tables (*_genes_qc_*, *_variants_qc_raw). Carriers
 # already extracted: add -k; site filters already read: add -K.
 VARIANTS="${REPO}/data/processed/lipid_varannot_variants.tsv.gz"
-CARRIER_NAME="varannot"
-CARRIERS_PREFIX="${WORKSPACE_BUCKET:?run aou-init first}/lipid_adem/carriers"
+CARRIER_NAME="lipid_varannot"
+CARRIERS_PREFIX="${WB_DIR}/data/raw"
 "${REPO}"/src/run_overview.sh -i "${VARIANTS}" -a "${VARIANTS}"                \
     -c "${CARRIERS_PREFIX}/${CARRIER_NAME}"                                    \
     -o "${WB_DIR}"/data/processed/aou_carriers                                 \
     -M "${REPO}"/data/processed/aou_carriers                                   \
-    -n "${CARRIER_NAME}" -l label -m all -q -v
+    -n "${CARRIER_NAME}" -l label -m all -q -k -v
 
 # outcome counts by carrier status (masked; no CV_DEATH). No --persons:
 # has_whole_genome_variant is 0 for everyone in this CDR, and carriers
@@ -151,9 +151,9 @@ CARRIERS_PREFIX="${WORKSPACE_BUCKET:?run aou-init first}/lipid_adem/carriers"
 AOU_CARRIERS="${WB_DIR}/data/processed/aou_carriers/"\
 "${CARRIER_NAME}.lipids.aggregate.tsv.gz"
 python "${REPO}"/src/aou_carrier_events.py                                     \
-    --events "${WORKING_DIR}"/data/processed/aou_events.tsv.gz                 \
+    --events "${WB_DIR}"/data/processed/aou_events.tsv.gz                      \
     --carriers "${AOU_CARRIERS}"                                               \
-    --out-prefix "${REPO}"/data/temp/aou_carrier_events
+    --out-prefix "${REPO}"/data/temp/aou_carrier_events --force
 
 # Register each finished result to be moved into OUTPUT once the whole
 # script has completed without error.
