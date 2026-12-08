@@ -139,19 +139,26 @@ python "${REPO}"/src/aou_measurements_inspect.py                               \
 VARIANTS="${REPO}/data/processed/lipid_varannot_variants.tsv.gz"
 CARRIER_NAME="lipid_varannot"
 CARRIERS_PREFIX="${WB_DIR}/data/raw"
+# WGS sample ids of the release (person_id: bucket only), made once per
+# release on the Hail cluster: aou-samples writes the default
+# $WORKSPACE_BUCKET/genetics/aou_v9_wgs_samples.tsv.gz, or keeps it if it
+# exists. Read here through the bucket mount. has_whole_genome_variant in
+# the CDR is 0 for everyone, so this file defines who has WGS.
+aou-samples -v
+SAMPLES="${HOME}/workspace/workspace-bucket/genetics/aou_v9_wgs_samples.tsv.gz"
 "${REPO}"/src/run_overview.sh -i "${VARIANTS}" -a "${VARIANTS}"                \
     -c "${CARRIERS_PREFIX}/${CARRIER_NAME}"                                    \
     -o "${WB_DIR}"/data/processed/aou_carriers                                 \
     -M "${REPO}"/data/processed/aou_carriers                                   \
-    -n "${CARRIER_NAME}" -l label -m all -q -k -v
+    -n "${CARRIER_NAME}" -l label -m all -S "${SAMPLES}" -q -k -v
 
-# outcome counts by carrier status (masked; no CV_DEATH). No --persons:
-# has_whole_genome_variant is 0 for everyone in this CDR, and carriers
-# have WGS anyway.
+# outcome counts by carrier status (masked; no CV_DEATH). Population:
+# events persons (has_ehr_data) that are in the WGS samples file.
 AOU_CARRIERS="${WB_DIR}/data/processed/aou_carriers/"\
 "${CARRIER_NAME}.lipids.aggregate.tsv.gz"
 python "${REPO}"/src/aou_carrier_events.py                                     \
     --events "${WB_DIR}"/data/processed/aou_events.tsv.gz                      \
+    --samples "${SAMPLES}"                                                     \
     --carriers "${AOU_CARRIERS}"                                               \
     --out-prefix "${REPO}"/data/temp/aou_carrier_events --force
 

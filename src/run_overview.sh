@@ -24,6 +24,9 @@ Carriers, per-gene aggregation and a carrier overview of a variant list
    qc_overview.py -> <name>[_<label>][_<tag>]_genes_qc_{raw,masked}
    .tsv.gz (variants and carriers before and after QC per gene) and
    _variants_qc_raw.tsv.gz (per variant, raw only)
+-S: samples file of the release (aou-samples, made once per release),
+   passed to aou-carriers and aou-aggregate as --samples; without it
+   both use $WORKSPACE_BUCKET/genetics/aou_v9_wgs_samples.tsv.gz
 *_masked.tsv.gz go to -M (default: -o); everything else to -o. Only the
 masked files may leave the workspace; <name>.<label>.aggregate.tsv.gz
 holds person_id.
@@ -35,8 +38,8 @@ lines: keep it out of git).
 USAGE: $(basename "$0") -i VARIANTS -c CARRIERS_PREFIX -o OUTPUT
        [-M MASKED_DIR] [-n NAME] [-a ANNOTATION] [-l LABEL_COLUMN]
        [-m 'COMBOS'|all] [-s 'SOURCE_SETS'] [-g TAG] [-x REF_COL]
-       [-y ALT_COL] [-d DRIVER_MEMORY] [-T TMP_BUCKET] [-t TMP_DIR] [-k]
-       [-q [-K]] [-v]
+       [-y ALT_COL] [-d DRIVER_MEMORY] [-T TMP_BUCKET] [-t TMP_DIR]
+       [-S SAMPLES] [-k] [-q [-K]] [-v]
 -m and -s take ';'-separated source sets, e.g. -m 'clinvar,ptv;am,ptv';
 -m all combines every set of two or more sources of the variant list.
 EOF
@@ -68,6 +71,8 @@ DEFINE_string 'ref_col' 'a1' 'Reference allele column of the variants' 'x'
 DEFINE_string 'alt_col' 'a2' 'Alternate allele column of the variants' 'y'
 DEFINE_string 'driver_memory' '' 'Spark driver memory for carriers' 'd'
 DEFINE_string 'tmp_bucket' '' 'Temp bucket for carriers (--tmp-dir)' 'T'
+DEFINE_string 'samples' '' \
+    'Samples file of the release (aou-samples; local or gs://)' 'S'
 # shellcheck disable=SC2034,SC2016  # read by bh_init.sh; literal $TMPDIR
 DEFINE_string 'tmp_dir' '' \
     'Base dir of the temporary working dir (default: $TMPDIR)' 't'
@@ -95,6 +100,7 @@ SOURCE_SETS="${FLAGS_source_sets}"
 TAG="${FLAGS_tag}"
 DRIVER_MEMORY="${FLAGS_driver_memory}"
 TMP_BUCKET="${FLAGS_tmp_bucket}"
+SAMPLES="${FLAGS_samples}"
 SKIP_CARRIERS="${FLAGS_skip_carriers}"
 SITE_FILTERS="${FLAGS_site_filters}"
 SKIP_SITE_FILTERS="${FLAGS_skip_site_filters}"
@@ -273,9 +279,14 @@ site_args=()
 if [[ "${SITE_FILTERS}" -eq 0 ]]; then
     site_args=(--site-filters "${SITE_FILTERS_FILE}")
 fi
+samples_args=()
+if [[ -n "${SAMPLES}" ]]; then
+    samples_args=(--samples "${SAMPLES}")
+fi
 log_info "variant list: ${VARIANTS}; sources: ${SOURCE_LIST[*]}"
 log_info "combinations: ${combos[*]:-none}; overview sets: ${SOURCE_SETS:-all}"
 log_info "carriers prefix: ${CARRIERS_PREFIX}"
+log_info "samples file: ${SAMPLES:-aou-tools default (WORKSPACE_BUCKET)}"
 log_info "site filters (genotype QC, -q): ${site_args[1]:-none}"
 log_info "per-variant list annotation: ${ANNOTATION:-none (no list)}"
 log_info "working directory (temporary): ${WORKING_DIR}"
@@ -291,7 +302,7 @@ if [[ "${SKIP_CARRIERS}" -eq 0 ]]; then
 else
     log_stage "carriers"
     carrier_args=(-i "${VARIANTS}" -o "${CARRIERS_PREFIX}" "${label_args[@]}"
-        "${column_args[@]}")
+        "${column_args[@]}" "${samples_args[@]}")
     if [[ -n "${DRIVER_MEMORY}" ]]; then
         carrier_args+=(--driver-memory "${DRIVER_MEMORY}")
     fi
@@ -319,7 +330,7 @@ log_stage "aggregate"
 aou-aggregate -i "${VARIANTS}" -o "${WORKING_DIR}/${NAME}"                   \
     --carriers-prefix "${CARRIERS_PREFIX}" "${label_args[@]}"                \
     "${column_args[@]}" "${combine_args[@]}" "${site_args[@]}"               \
-    ${VERBOSE_ARG:+"${VERBOSE_ARG}"}
+    "${samples_args[@]}" ${VERBOSE_ARG:+"${VERBOSE_ARG}"}
 log_stage "overview"
 for i in "${!PREFIXES[@]}"; do
     python3 "${SCRIPT_DIR}/carrier_overview.py"                              \

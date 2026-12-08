@@ -8,18 +8,19 @@ Inputs:
 
 - ``--events``: the wide events file of ``aou_events.py`` (columns
   ``<O>_status``: 1 case, 0 control, empty excluded);
-- ``--persons`` (optional): ``aou-phenotype`` ``<run>.persons.tsv.gz``
-  (``has_whole_genome_variant``); without it the population is every
-  events person (carriers have WGS anyway, so the counts only differ
-  if the flag is wrong);
+- ``--samples`` (required): the ``aou-samples`` file of the release
+  (default ``$WORKSPACE_BUCKET/genetics/aou_v9_wgs_samples.tsv.gz``)
+  (``person_id`` of every WGS sample of the release; the CDR flag
+  ``has_whole_genome_variant`` is not usable);
 - ``--carriers``: ``aou-aggregate`` ``<run>.<label>.aggregate.tsv.gz``
   (``person_id`` plus one allele-count column per category, persons
   with at least one allele).
 
 Rules:
 
-- population: persons in the events file (with WGS, if ``--persons``;
-  none with WGS is an error); carriers outside it are ignored (logged);
+- population: persons in the events file (``has_ehr_data``) and in the
+  samples file (WGS); none is an error. Carriers outside it are ignored
+  (logged);
 - carrier: allele count >= 1 in the category;
 - ``CV_DEATH`` is never used (too few recorded causes of death);
 - counts 1 to ``--min-count`` - 1 are written as ``<N``.
@@ -42,7 +43,6 @@ from pathlib import Path
 
 import pandas as pd
 
-from aou_events import truthy
 from aou_functions import (
     MIN_COUNT,
     AouError,
@@ -62,9 +62,7 @@ _STATUS_SUFFIX = "_status"
 EXCLUDED_OUTCOMES = frozenset({"CV_DEATH"})
 # am, ptv and am + ptv categories of aou-aggregate (full match)
 DEFAULT_CATEGORIES: tuple[str, ...] = ("[^_]+_am", "[^_]+_ptv", "[^_]+_am_ptv")
-_PERSON_DTYPES: dict[str, str] = {
-    "person_id": "int64", "has_whole_genome_variant": "object",
-}
+_SAMPLE_DTYPES: dict[str, str] = {"person_id": "int64"}
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -119,23 +117,27 @@ def read_events(path: str | Path) -> pd.DataFrame:
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def read_wgs_ids(path: str | Path) -> pd.Index:
-    """Return the person_ids with ``has_whole_genome_variant`` true.
+def read_sample_ids(path: str | Path) -> pd.Index:
+    """Return the person_ids of an ``aou-samples`` samples file.
 
     Parameters
     ----------
     path : `str` or `pathlib.Path`
-        Local path or ``gs://`` URL of the ``aou-phenotype`` persons file.
+        Local path or ``gs://`` URL of ``<release>_wgs_samples.tsv.gz``.
 
     Returns
     -------
     ids : `pd.Index`
-        The WGS person_ids.
+        The WGS person_ids, in file order.
+
+    Raises
+    ------
+    CarrierEventsError
+        If there is no ``person_id`` column, or a person_id occurs twice.
     """
-    persons = read_tsv(path, _PERSON_DTYPES, [], CarrierEventsError)
-    _check_unique(persons["person_id"], str(path))
-    flags = truthy(persons["has_whole_genome_variant"])
-    return pd.Index(persons.loc[flags, "person_id"])
+    samples = read_tsv(path, _SAMPLE_DTYPES, [], CarrierEventsError)
+    _check_unique(samples["person_id"], str(path))
+    return pd.Index(samples["person_id"])
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -255,7 +257,7 @@ def counts_table(
     ----------
     events : `pd.DataFrame`
         Outcome statuses of the population (output of `read_events`,
-        restricted to persons with WGS), indexed by ``person_id``.
+        restricted to the samples file), indexed by ``person_id``.
     carriers : `pd.DataFrame`
         Allele counts per category (output of `read_carriers`, selected
         columns); persons outside ``events`` are ignored.
@@ -292,10 +294,9 @@ def _init_cmd_args() -> argparse.ArgumentParser:
     add = parser.add_argument
     add("--events", required=True,
         help="aou_events.py wide events file (local or gs://)")
-    add("--persons",
-        help="aou-phenotype <run>.persons.tsv.gz (local or gs://): "
-        "restrict to has_whole_genome_variant; default: no filter "
-        "(carriers have WGS anyway)")
+    add("--samples", required=True,
+        help="aou-samples <release>_wgs_samples.tsv.gz (local or gs://): "
+        "the population is the events persons in it (WGS)")
     add("--carriers", required=True,
         help="aou-aggregate <run>.<label>.aggregate.tsv.gz "
         "(local or gs://)")
@@ -334,18 +335,13 @@ def run(args: argparse.Namespace) -> None:
     outcomes = select_outcomes(list(events.columns), args.outcome)
     carriers = read_carriers(args.carriers)
     categories = select_categories(list(carriers.columns), args.category)
-    if args.persons:
-        wgs = read_wgs_ids(args.persons)
-        pop = events.loc[events.index.isin(wgs), outcomes]
-        _LOG.info("population (events and WGS): %d of %d in the events "
-                  "file", len(pop), len(events))
-        if pop.empty:
-            raise CarrierEventsError(
-                f"{args.persons}: no events person has "
-                "has_whole_genome_variant true; leave out --persons")
-    else:
-        pop = events[outcomes]
-        _LOG.info("population (events, no WGS filter): %d", len(pop))
+    wgs = read_sample_ids(args.samples)
+    pop = events.loc[events.index.isin(wgs), outcomes]
+    _LOG.info("population (events and WGS samples): %d of %d in the "
+              "events file, %d samples", len(pop), len(events), len(wgs))
+    if pop.empty:
+        raise CarrierEventsError(
+            f"{args.samples}: no events person is in the samples file")
     outside = (~carriers.index.isin(pop.index)).sum()
     _LOG.info("carriers file: %d persons, %d outside the population "
               "(ignored)", len(carriers), outside)
