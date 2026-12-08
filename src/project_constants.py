@@ -374,6 +374,13 @@ class Burden:
     SUMMARY_CHUNK_ROWS: int = 5_000_000
 
 
+class Aou:
+    """All of Us settings."""
+    # variant sources in the carrier-event counts (aou_carrier_events.py):
+    # the aou-aggregate categories <GENE>_<source> that are kept
+    CARRIER_SOURCES: tuple[str, ...] = ("am", "ptv", "am_ptv")
+
+
 class Apoe:
     """APOE genotype settings."""
     # genotype column of `FileNames.UKB_PHENO`

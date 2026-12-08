@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
 Number of cases per outcome among carriers in AoU: one row per carrier
-category (default: ``<GENE>_am``, ``<GENE>_ptv``, ``<GENE>_am_ptv``),
-``n_carriers``, then one column per outcome with the carrier cases.
+category ``<GENE>_<source>`` for the sources in
+``project_constants.Aou.CARRIER_SOURCES`` (edit there), ``n_carriers``,
+then one column per outcome with the carrier cases.
 
 Inputs:
 
@@ -26,8 +27,8 @@ Rules:
 - counts 1 to ``--min-count`` - 1 are written as ``<N``.
 
 Output ``<prefix>_counts.tsv`` has no ``person_id``. Pandas only
-(``gs://`` paths need ``gcsfs``); copy next to ``aou_functions.py`` and
-``aou_events.py``.
+(``gs://`` paths need ``gcsfs``); copy next to ``aou_functions.py``,
+``aou_events.py`` and ``project_constants.py``.
 """
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -37,7 +38,6 @@ from __future__ import annotations
 
 import argparse
 import logging
-import re
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -52,6 +52,7 @@ from aou_functions import (
     run_cli,
     write_table,
 )
+from project_constants import Aou
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # CONSTANTS
@@ -60,8 +61,6 @@ PROG_NAME = "aou_carrier_events"
 _LOG = logging.getLogger(PROG_NAME)
 _STATUS_SUFFIX = "_status"
 EXCLUDED_OUTCOMES = frozenset({"CV_DEATH"})
-# am, ptv and am + ptv categories of aou-aggregate (full match)
-DEFAULT_CATEGORIES: tuple[str, ...] = ("[^_]+_am", "[^_]+_ptv", "[^_]+_am_ptv")
 _SAMPLE_DTYPES: dict[str, str] = {"person_id": "int64"}
 
 
@@ -176,16 +175,17 @@ def read_carriers(path: str | Path) -> pd.DataFrame:
 # SELECTION
 
 def select_categories(
-    categories: Sequence[str], patterns: Sequence[str] | None,
+    categories: Sequence[str], sources: Sequence[str],
 ) -> list[str]:
-    """Keep the categories that fully match any pattern (file order).
+    """Keep the ``<GENE>_<source>`` categories of the sources (file order).
 
     Parameters
     ----------
     categories : `Sequence` [`str`]
-        Category names of the carriers file.
-    patterns : `Sequence` [`str`] or `None`
-        Regular expressions; `None` keeps every category.
+        Category names of the carriers file, ``<GENE>_<source>`` (the
+        gene has no ``_``; the source may, e.g. ``am_ptv``).
+    sources : `Sequence` [`str`]
+        Sources to keep, e.g. `Aou.CARRIER_SOURCES`.
 
     Returns
     -------
@@ -195,18 +195,18 @@ def select_categories(
     Raises
     ------
     CarrierEventsError
-        If a pattern matches no category.
+        If a source has no category.
     """
-    if not patterns:
-        return list(categories)
-    compiled = {pat: re.compile(pat) for pat in patterns}
-    unmatched = [pat for pat, rx in compiled.items()
-                 if not any(rx.fullmatch(cat) for cat in categories)]
-    if unmatched:
+    def source_of(category: str) -> str:
+        """The part after the gene: ``GENEA_am_ptv`` -> ``am_ptv``."""
+        return category.partition("_")[2]
+
+    found = {source_of(cat) for cat in categories}
+    missing = [src for src in sources if src not in found]
+    if missing:
         raise CarrierEventsError(
-            "no category matches: " + ", ".join(unmatched))
-    return [cat for cat in categories
-            if any(rx.fullmatch(cat) for rx in compiled.values())]
+            "no <GENE>_<source> category for source: " + ", ".join(missing))
+    return [cat for cat in categories if source_of(cat) in set(sources)]
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -302,9 +302,6 @@ def _init_cmd_args() -> argparse.ArgumentParser:
         "(local or gs://)")
     add("--out-prefix", required=True,
         help="report prefix: <prefix>_counts.tsv")
-    add("--category", nargs="+", metavar="REGEX",
-        default=list(DEFAULT_CATEGORIES),
-        help="categories to keep (full match; default: %(default)s)")
     add("--outcome", nargs="+",
         help="outcomes to keep (default: all but CV_DEATH)")
     add("--min-count", type=int, default=MIN_COUNT,
@@ -334,7 +331,10 @@ def run(args: argparse.Namespace) -> None:
     events = read_events(args.events)
     outcomes = select_outcomes(list(events.columns), args.outcome)
     carriers = read_carriers(args.carriers)
-    categories = select_categories(list(carriers.columns), args.category)
+    categories = select_categories(list(carriers.columns),
+                                   Aou.CARRIER_SOURCES)
+    _LOG.info("sources (project_constants.Aou.CARRIER_SOURCES): %s",
+              ", ".join(Aou.CARRIER_SOURCES))
     wgs = read_sample_ids(args.samples)
     pop = events.loc[events.index.isin(wgs), outcomes]
     _LOG.info("population (events and WGS samples): %d of %d in the "
