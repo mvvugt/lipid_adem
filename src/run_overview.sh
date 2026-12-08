@@ -16,6 +16,14 @@ Carriers, per-gene aggregation and a carrier overview of a variant list
 4. variant_carriers.py (only with -a) -> <name>[_<label>][_<tag>]
    _variants_{raw,masked}.tsv.gz: variants with carriers plus the
    annotation fields of their sources
+-q: genotype QC as in arrhythmarvel. aou-aggregate always keeps only
+   calls with FT PASS; -q also runs aou-site-filters after the carriers
+   (-> <carriers-prefix>.site_filters.tsv.gz, one file for all labels;
+   skip: -K, reuse it) and drops calls at failed sites in aggregate
+   (-> <name>[.<label>].aggregate_site_fail.tsv.gz). Then
+   qc_overview.py -> <name>[_<label>][_<tag>]_genes_qc_{raw,masked}
+   .tsv.gz (variants and carriers before and after QC per gene) and
+   _variants_qc_raw.tsv.gz (per variant, raw only)
 *_masked.tsv.gz go to -M (default: -o); everything else to -o. Only the
 masked files may leave the workspace; <name>.<label>.aggregate.tsv.gz
 holds person_id.
@@ -28,7 +36,7 @@ USAGE: $(basename "$0") -i VARIANTS -c CARRIERS_PREFIX -o OUTPUT
        [-M MASKED_DIR] [-n NAME] [-a ANNOTATION] [-l LABEL_COLUMN]
        [-m 'COMBOS'|all] [-s 'SOURCE_SETS'] [-g TAG] [-x REF_COL]
        [-y ALT_COL] [-d DRIVER_MEMORY] [-T TMP_BUCKET] [-t TMP_DIR] [-k]
-       [-v]
+       [-q [-K]] [-v]
 -m and -s take ';'-separated source sets, e.g. -m 'clinvar,ptv;am,ptv';
 -m all combines every set of two or more sources of the variant list.
 EOF
@@ -65,6 +73,10 @@ DEFINE_string 'tmp_dir' '' \
     'Base dir of the temporary working dir (default: $TMPDIR)' 't'
 DEFINE_boolean 'skip_carriers' false \
     'Skip carriers; reuse the carriers files' 'k'
+DEFINE_boolean 'site_filters' false \
+    'Genotype QC: site filters in aggregate, plus the QC tables' 'q'
+DEFINE_boolean 'skip_site_filters' false \
+    'With -q: skip aou-site-filters; reuse its file' 'K'
 # shellcheck disable=SC2034  # read by bh_init.sh
 DEFINE_boolean 'verbose' false 'Verbose logs (this script and aou tools)' 'v'
 # shellcheck disable=SC2034  # read by shflags
@@ -84,10 +96,16 @@ TAG="${FLAGS_tag}"
 DRIVER_MEMORY="${FLAGS_driver_memory}"
 TMP_BUCKET="${FLAGS_tmp_bucket}"
 SKIP_CARRIERS="${FLAGS_skip_carriers}"
+SITE_FILTERS="${FLAGS_site_filters}"
+SKIP_SITE_FILTERS="${FLAGS_skip_site_filters}"
 # required flags, checked before bh_init.sh makes the working dir
 if [[ -z "${VARIANTS}" || -z "${CARRIERS_PREFIX}" || -z "${OUTPUT}" ]]; then
     echo "[error] -i, -c and -o are required" >&2
     flags_help >&2
+    exit 2
+fi
+if [[ "${SKIP_SITE_FILTERS}" -eq 0 && "${SITE_FILTERS}" -ne 0 ]]; then
+    echo "[error] -K needs -q" >&2
     exit 2
 fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -198,7 +216,11 @@ check_file_readable "${VARIANTS}"
 if [[ -n "${ANNOTATION}" ]]; then
     check_file_readable "${ANNOTATION}"
 fi
-for tool in aou-carriers aou-aggregate; do
+tools=(aou-carriers aou-aggregate)
+if [[ "${SITE_FILTERS}" -eq 0 && "${SKIP_SITE_FILTERS}" -ne 0 ]]; then
+    tools+=(aou-site-filters)
+fi
+for tool in "${tools[@]}"; do
     if ! command -v "${tool}" > /dev/null; then
         log_error "${tool} not on PATH (pip install aou_tools)"
         exit 1
@@ -245,9 +267,16 @@ if (( ${#source_sets[@]} > 0 )); then
     source_args=(--sources "${source_sets[@]}")
 fi
 tag="${TAG:+_${TAG}}"
+# written by aou-site-filters -o CARRIERS_PREFIX
+SITE_FILTERS_FILE="${CARRIERS_PREFIX}.site_filters.tsv.gz"
+site_args=()
+if [[ "${SITE_FILTERS}" -eq 0 ]]; then
+    site_args=(--site-filters "${SITE_FILTERS_FILE}")
+fi
 log_info "variant list: ${VARIANTS}; sources: ${SOURCE_LIST[*]}"
 log_info "combinations: ${combos[*]:-none}; overview sets: ${SOURCE_SETS:-all}"
 log_info "carriers prefix: ${CARRIERS_PREFIX}"
+log_info "site filters (genotype QC, -q): ${site_args[1]:-none}"
 log_info "per-variant list annotation: ${ANNOTATION:-none (no list)}"
 log_info "working directory (temporary): ${WORKING_DIR}"
 log_info "results will be moved on success to: ${OUTPUT} (masked:" \
@@ -271,10 +300,26 @@ else
     fi
     aou-carriers "${carrier_args[@]}" ${VERBOSE_ARG:+"${VERBOSE_ARG}"}
 fi
+if [[ "${SITE_FILTERS}" -eq 0 && "${SKIP_SITE_FILTERS}" -eq 0 ]]; then
+    log_stage "site filters (skipped, -K): ${SITE_FILTERS_FILE}"
+elif [[ "${SITE_FILTERS}" -eq 0 ]]; then
+    log_stage "site filters"
+    # no --label-column: one file serves every label
+    site_filter_args=(-i "${VARIANTS}" -o "${CARRIERS_PREFIX}"
+        "${column_args[@]}")
+    if [[ -n "${DRIVER_MEMORY}" ]]; then
+        site_filter_args+=(--driver-memory "${DRIVER_MEMORY}")
+    fi
+    if [[ -n "${TMP_BUCKET}" ]]; then
+        site_filter_args+=(--tmp-dir "${TMP_BUCKET}")
+    fi
+    aou-site-filters "${site_filter_args[@]}" ${VERBOSE_ARG:+"${VERBOSE_ARG}"}
+fi
 log_stage "aggregate"
 aou-aggregate -i "${VARIANTS}" -o "${WORKING_DIR}/${NAME}"                   \
     --carriers-prefix "${CARRIERS_PREFIX}" "${label_args[@]}"                \
-    "${column_args[@]}" "${combine_args[@]}" ${VERBOSE_ARG:+"${VERBOSE_ARG}"}
+    "${column_args[@]}" "${combine_args[@]}" "${site_args[@]}"               \
+    ${VERBOSE_ARG:+"${VERBOSE_ARG}"}
 log_stage "overview"
 for i in "${!PREFIXES[@]}"; do
     python3 "${SCRIPT_DIR}/carrier_overview.py"                              \
@@ -286,6 +331,15 @@ if [[ -n "${ANNOTATION}" ]]; then
     for i in "${!PREFIXES[@]}"; do
         python3 "${SCRIPT_DIR}/variant_carriers.py"                          \
             --aggregate-prefix "${PREFIXES[i]}" --annotation "${ANNOTATION}" \
+            "${source_args[@]}" -o "${OUT_PREFIXES[i]}${tag}"
+    done
+fi
+if [[ "${SITE_FILTERS}" -eq 0 ]]; then
+    log_stage "QC overview (before and after genotype QC)"
+    for i in "${!PREFIXES[@]}"; do
+        python3 "${SCRIPT_DIR}/qc_overview.py"                               \
+            --aggregate-prefix "${PREFIXES[i]}"                              \
+            --site-fail "${PREFIXES[i]}.aggregate_site_fail.tsv.gz"          \
             "${source_args[@]}" -o "${OUT_PREFIXES[i]}${tag}"
     done
 fi

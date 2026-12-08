@@ -133,6 +133,9 @@ python "${REPO}"/src/aou_measurements_inspect.py                               \
 # every source and every combination of sources, then the overviews per
 # gene and per variant: raw (person_id in aggregate.tsv.gz) to the mirror,
 # masked to the repo. The list holds a1/a2 and label (lipids) columns.
+# -q: genotype QC as in arrhythmarvel (FT PASS and AoU site filters), plus
+# the before/after-QC tables (*_genes_qc_*, *_variants_qc_raw). Carriers
+# already extracted: add -k; site filters already read: add -K.
 VARIANTS="${REPO}/data/processed/lipid_varannot_variants.tsv.gz"
 CARRIER_NAME="varannot"
 CARRIERS_PREFIX="${WORKSPACE_BUCKET:?run aou-init first}/lipid_adem/carriers"
@@ -140,7 +143,7 @@ CARRIERS_PREFIX="${WORKSPACE_BUCKET:?run aou-init first}/lipid_adem/carriers"
     -c "${CARRIERS_PREFIX}/${CARRIER_NAME}"                                    \
     -o "${WB_DIR}"/data/processed/aou_carriers                                 \
     -M "${REPO}"/data/processed/aou_carriers                                   \
-    -n "${CARRIER_NAME}" -l label -m all -v
+    -n "${CARRIER_NAME}" -l label -m all -q -v
 
 # outcome counts by carrier status (masked; no CV_DEATH). No --persons:
 # has_whole_genome_variant is 0 for everyone in this CDR, and carriers
