@@ -12,7 +12,7 @@ a reference FASTA). Steps (-s):
   selected  append data/raw/selected_variants.tsv (SelectedGoF) to the
             output; run it after every annotate (-s annotate,selected)
 clinvar and vep are skipped when their output exists, unless -f.
-Default paths come from src/annotation_constants.py.
+Default paths come from src/project_constants.py (via project_constants.sh).
 
 USAGE: $(basename "$0") [-s clinvar,annotate] [-S clinvar,vep,am,gof] [-f]
        [-r ROOT] [-g GENES] [-c CLINVAR] [-d VCV_DB] [-D RCV_DB] [-e VEP]
@@ -27,7 +27,7 @@ EOF
 
 # shellcheck disable=SC1091  # on PATH, resolved at runtime
 . shflags
-# empty path defaults: filled from annotation_constants.py after parsing
+# empty path defaults: filled from the project constants after parsing
 # comma-separated: the Mac's BSD getopt fails on values with spaces
 DEFINE_string 'steps' 'clinvar,annotate' \
     'Steps: clinvar,vep,annotate,selected' 's'
@@ -67,10 +67,17 @@ VERBOSE_TO_STDERR=1
 echo_prog_name "$0"
 set_verbose_arg
 
+# constants (-r's src/, else next to this script): sets PROJECT_ROOT
+# shellcheck disable=SC1091  # on PATH, resolved at runtime
+. bh_constants.sh
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SRC_DIR
-ROOT="$(cd "${FLAGS_root:-${SRC_DIR}/..}" && pwd)"
-readonly ROOT
+if [[ -n "${FLAGS_root}" ]]; then
+    bh_source_constants "${FLAGS_root}/src/project_constants.sh"
+else
+    bh_source_constants "${SRC_DIR}/project_constants.sh"
+fi
+readonly ROOT="${PROJECT_ROOT}"
 readonly HELPER="${SRC_DIR}/annotation_files.py"
 IFS=',' read -r -a STEPS <<< "${FLAGS_steps}"
 IFS=',' read -r -a SOURCES <<< "${FLAGS_sources}"
@@ -139,23 +146,19 @@ for source in "${SOURCES[@]}"; do
             ;;
     esac
 done
-# defaults (project paths under ROOT, machine resources) from constants
-declare -A DEFAULT
-while IFS=$'\t' read -r name path; do
-    DEFAULT["${name}"]="${path}"
-done < <(in_env python3 "${HELPER}" paths --root "${ROOT}")
-readonly GENES="${FLAGS_genes:-${DEFAULT[genes]}}"
-readonly CLINVAR="${FLAGS_clinvar:-${DEFAULT[clinvar]}}"
-readonly VEP="${FLAGS_vep:-${DEFAULT[vep]}}"
-readonly CONFIG="${DEFAULT[config]}"
-readonly OUTPUT="${DEFAULT[output]}"
-readonly VCV_DB="${FLAGS_vcv_db:-${DEFAULT[vcv_db]}}"
-readonly RCV_DB="${FLAGS_rcv_db:-${DEFAULT[rcv_db]}}"
-readonly VCF_DIR="${FLAGS_vcf_dir:-${DEFAULT[vcf_dir]}}"
-readonly VEP_EXTRACT="${FLAGS_vep_extract:-${DEFAULT[vep_extract]}}"
-readonly AM="${FLAGS_am:-${DEFAULT[am]}}"
-readonly GOF="${FLAGS_gof:-${DEFAULT[gof]}}"
-readonly REFERENCE="${FLAGS_reference:-${DEFAULT[reference]}}"
+# defaults: project files and machine resources from the constants
+readonly GENES="${FLAGS_genes:-${FILENAMES_GENE_LIST}}"
+readonly CLINVAR="${FLAGS_clinvar:-${FILENAMES_ANNOT_CLINVAR}}"
+readonly VEP="${FLAGS_vep:-${FILENAMES_ANNOT_VEP}}"
+readonly CONFIG="${FILENAMES_ANNOTATION_CONFIG}"
+readonly OUTPUT="${FILENAMES_ANNOTATED_VARIANTS}"
+readonly VCV_DB="${FLAGS_vcv_db:-${RESOURCES_VCV_DB}}"
+readonly RCV_DB="${FLAGS_rcv_db:-${RESOURCES_RCV_DB}}"
+readonly VCF_DIR="${FLAGS_vcf_dir:-${RESOURCES_VCF_DIR}}"
+readonly VEP_EXTRACT="${FLAGS_vep_extract:-${RESOURCES_VEP_EXTRACT}}"
+readonly AM="${FLAGS_am:-${RESOURCES_AM}}"
+readonly GOF="${FLAGS_gof:-${RESOURCES_GOF}}"
+readonly REFERENCE="${FLAGS_reference:-${RESOURCES_REFERENCE}}"
 check_file_readable "${GENES}"
 # decide once which steps run (0 = run, shflags convention)
 DO_CLINVAR=1; DO_VEP=1; DO_ANNOTATE=1; DO_SELECTED=1
@@ -184,7 +187,7 @@ if (( DO_ANNOTATE == 0 )); then
     fi
 fi
 if (( DO_SELECTED == 0 )); then
-    check_file_readable "${ROOT}/data/raw/selected_variants.tsv"
+    check_file_readable "${FILENAMES_SELECTED_VARIANTS}"
     if (( DO_ANNOTATE != 0 )); then check_file_readable "${OUTPUT}"; fi
 fi
 log_info "root: ${ROOT}; steps: ${STEPS[*]}; sources: ${SOURCES[*]}"
@@ -212,9 +215,9 @@ fi
 
 if (( DO_VEP == 0 )); then
     # SLURM job; blocks until it ends and fails if the job fails
-    mkdir -p "${ROOT}/src/logs" "$(dirname "${VEP}")"
+    mkdir -p "${PATHS_SRC_LOGS}" "$(dirname "${VEP}")"
     log_info "vep: submitting vep_extract.sh and waiting for it"
-    sbatch --wait -o "${ROOT}/src/logs/vep_extract_%j.log" "${VEP_EXTRACT}"   \
+    sbatch --wait -o "${PATHS_SRC_LOGS}/vep_extract_%j.log" "${VEP_EXTRACT}" \
         -e "${FLAGS_env}" -g "${GENES}" -d "${VCF_DIR}"                       \
         -p "${FLAGS_pattern}" -o "$(dirname "${VEP}")"                        \
         -n "$(basename "${VEP}")" -r "${ROOT}" ${VERBOSE_ARG:+"${VERBOSE_ARG}"}

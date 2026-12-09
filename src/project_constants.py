@@ -36,6 +36,8 @@ class Paths:
     ENSEMBL_CACHE: Path = DATA_TEMP / "ensembl_cache"
     # must match `log_dir` in config/filter_task.cnf
     FILTER_TASK_LOGS: Path = HERE / "src" / "logs" / "filter_task_logs"
+    # SLURM job logs of the bash scripts
+    SRC_LOGS: Path = HERE / "src" / "logs"
     # MARVELous chunks, burden, per-variant extract/associate outputs
     MARVEL_RUN: Path = DATA_TEMP / "marvel"
     # APOE diplotype associate outputs (`marvel_runs.tsv` stage associate)
@@ -45,6 +47,32 @@ class Paths:
     ## archived result directories
     ARCHIVE: Path = HERE / "results" / "archive"
     README_TEXT: Path = HERE / "config" / "results_readmes"
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+# RESOURCES
+
+class Resources:
+    """Machine-specific inputs (absolute paths), on Snellius.
+
+    The clinvar step of annotate_variants.sh runs on the Mac: give it the
+    local databases with -d/-D.
+    """
+    _DATA: str = "/gpfs/work2/0/aus20644/data"
+    _SNELLIUS: str = "/projects/0/aus20644/data/resources"
+    VCV_DB: str = f"{_DATA}/resources/clinvar/clinvar_vcv_261031.db"
+    RCV_DB: str = f"{_DATA}/resources/clinvar/clinvar_rcv_261031.db"
+    # VEP/LOFTEE-annotated UKB VCFs, chr{chrom}_merged_vep.vcf.gz
+    VCF_DIR: str = f"{_DATA}/ukbiobank/genetics/b38/lof"
+    AM: str = f"{_SNELLIUS}/annotations/AlphaMissense_hg38.sorted.tsv.bgz"
+    GOF: str = f"{_SNELLIUS}/annotations/gofcards_hg38.tsv.bgz"
+    REFERENCE: str = (
+        f"{_SNELLIUS}/human_genome/b38/"
+        "Homo_sapiens.GRCh38.dna.primary_assembly.fa.gz"
+    )
+    VEP_EXTRACT: str = (
+        "/gpfs/home6/mvanvugt/software/var_annot/scripts/vep_extract.sh"
+    )
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1278,6 +1306,15 @@ class EnsemblRsidCheck:
 class FileNames:
     """File paths, built from `Paths` so they move together."""
     GENE_LIST: Path = Paths.DATA_RAW / "gene_list.txt"
+    # var_annot annotation (annotate_variants.sh): ClinVar export, VEP
+    # consequences (UKB AF/AC, never committed), config and main output
+    # (side files next to it)
+    ANNOT_CLINVAR: Path = Paths.DATA_RAW / "clinvar_varannot_export.tsv.gz"
+    ANNOT_VEP: Path = Paths.DATA_TEMP / "vep_varannot_gene_csq.tsv.gz"
+    ANNOTATION_CONFIG: Path = Paths.HERE / "config" / "annotation.toml"
+    ANNOTATED_VARIANTS: Path = (
+        Paths.DATA_PROC / "lipid_varannot_variants.tsv.gz"
+    )
     ICD_CODE_LIST: Path = Paths.DATA_RAW / "icd_codes.txt"
     EFO_UKB_MAPPING: Path = Paths.DATA_RAW / "efo_ukb_master_mapping.tsv"
     FINNGEN_MANIFEST: Path = Paths.DATA_RAW / "finngen_r13_manifest.tsv"
@@ -1612,3 +1649,12 @@ class FigureStyle:
         "handletextpad": 0.2,
         "columnspacing": 1.0,
     }
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+# SHELL EXPORT
+# Written to `src/project_constants.sh` as readonly `<CLASS>_<ATTR>`; after
+# editing this file run, from the project root:
+# `bh_gen_constants.py src/project_constants.py`
+
+SHELL_EXPORT: tuple[type, ...] = (Paths, Resources, FileNames)

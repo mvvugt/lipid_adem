@@ -32,8 +32,8 @@ EOF
 . shflags
 
 DEFINE_string 'root' \
-    "${HOME}/projects/lipid_adem" \
-    'Root directory of the project' 'r'
+    '' \
+    'Project root (default: repo of this script; set under sbatch)' 'r'
 # shellcheck disable=SC2034  # FLAGS_verbose read by bh_init.sh
 DEFINE_boolean 'verbose' false 'Print more output' 'v'
 
@@ -54,8 +54,16 @@ info_msg "SLURM job ID: ${SLURM_JOB_ID:-n/a} | name: ${SLURM_JOB_NAME:-n/a}" \
     "| node: ${SLURM_JOB_NODELIST:-n/a} | cpus: ${SLURM_CPUS_PER_TASK:-n/a}"
 set_verbose_arg
 
-ROOT="${FLAGS_root}"
-STUDY_OUTCOMES_FILE="${ROOT}/data/temp/study_outcomes.tsv"
+# constants (-r's src/, else next to this script): sets PROJECT_ROOT
+# shellcheck disable=SC1091  # on PATH, resolved at runtime
+. bh_constants.sh
+if [[ -n "${FLAGS_root}" ]]; then
+    bh_source_constants "${FLAGS_root}/src/project_constants.sh"
+else
+    bh_source_constants "$(dirname "${BASH_SOURCE[0]}")/project_constants.sh"
+fi
+ROOT="${PROJECT_ROOT}"
+STUDY_OUTCOMES_FILE="${FILENAMES_STUDY_OUTCOMES_FILE}"
 
 export RUNLOG_ROOT="${ROOT}"
 # shellcheck disable=SC2034  # read by runlog_setup (setup.sh)

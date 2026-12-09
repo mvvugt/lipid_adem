@@ -18,7 +18,11 @@
 # -----------------------------------------------------------------------
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# constants next to this script: sets PROJECT_ROOT
+# shellcheck disable=SC1091  # on PATH, resolved at runtime
+. bh_constants.sh
+bh_source_constants "$(dirname "${BASH_SOURCE[0]}")/project_constants.sh"
+REPO_ROOT="${PROJECT_ROOT}"
 export RUNLOG_ROOT="${REPO_ROOT}"
 # shellcheck source=/dev/null
 . "${REPO_ROOT}/src/functions.sh"

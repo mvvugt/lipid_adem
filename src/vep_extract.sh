@@ -38,8 +38,8 @@ EOF
 
 # define flags
 DEFINE_string 'root' \
-    '.' \
-    'Root directory of the project' 'r'
+    '' \
+    'Project root (default: repo of this script; set under sbatch)' 'r'
 DEFINE_string 'output' \
     './output' \
     'Directory that finished results are moved to on successful completion' 'o'
@@ -48,7 +48,7 @@ DEFINE_string 'vcf_dir' \
     'Directory with the per-chromosome VEP-annotated VCFs (.vcf.gz, indexed)' 'd'
 DEFINE_string 'gene_list' \
     '' \
-    'Gene list with gene, chr, start, end and ensemblid columns (default: <root>/data/raw/gene_list.txt)' 'g'
+    'Gene list with gene, chr, start, end and ensemblid columns (default: FileNames.GENE_LIST)' 'g'
 DEFINE_string 'pattern' \
     'ukb_chr{chrom}_vep.vcf.gz' \
     'VCF file name pattern; {chrom} (and {gene}) are filled in per gene' 'p'
@@ -74,11 +74,19 @@ echo_prog_name "$0"
 info_msg "SLURM job ID: ${SLURM_JOB_ID:-n/a} | name: ${SLURM_JOB_NAME:-n/a} | node: ${SLURM_JOB_NODELIST:-n/a} | cpus: ${SLURM_CPUS_PER_TASK:-n/a} | mem: ${SLURM_MEM_PER_NODE:-n/a}"
 set_verbose_arg
 
+# constants (-r's src/, else next to this script): sets PROJECT_ROOT
+# shellcheck disable=SC1091  # on PATH, resolved at runtime
+. bh_constants.sh
+if [[ -n "${FLAGS_root}" ]]; then
+    bh_source_constants "${FLAGS_root}/src/project_constants.sh"
+else
+    bh_source_constants "$(dirname "${BASH_SOURCE[0]}")/project_constants.sh"
+fi
 # set constants
-ROOT="${FLAGS_root}"
+ROOT="${PROJECT_ROOT}"
 OUTPUT="${FLAGS_output}"
 VCF_DIR="${FLAGS_vcf_dir}"
-GENE_LIST="${FLAGS_gene_list:-${ROOT}/data/raw/gene_list.txt}"
+GENE_LIST="${FLAGS_gene_list:-${FILENAMES_GENE_LIST}}"
 PATTERN="${FLAGS_pattern}"
 TASK_ID="${SLURM_ARRAY_TASK_ID:-1}"
 

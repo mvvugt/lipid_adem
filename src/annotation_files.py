@@ -6,14 +6,14 @@ Subcommands:
 
 - ``genes``: print the panel's unique genes, one per line.
 - ``gzip``: gzip a file deterministically, stage-then-move.
-- ``paths``: print the default paths (``name<TAB>path``): project files
-  under ``--root``, then the machine resources (annotation_constants).
 - ``config``: write the var_annot config from `AnnotationSettings`:
   ClinVar, plus VEP (PTV), AM and GoF when given (these need
   ``--reference``). Paths inside the root are written relative to it.
 - ``selected``: append the hand-picked GoF sites
   (``data/raw/selected_variants.tsv``, source ``SelectedGoF``) to the
   var_annot output; rerunning replaces them (same bytes).
+
+Default paths are in project_constants.py (``FileNames``, ``Resources``).
 
 Adapted from rv_gen. Exit codes: 0 ok; 1 input or config error.
 """
@@ -37,7 +37,8 @@ from typing import Any, NamedTuple
 import pandas as pd
 from log_tools.emitter import log_error, log_info
 
-from annotation_constants import AnnotationSettings, ProjectPaths, Resources
+from annotation_constants import AnnotationSettings
+from project_constants import FileNames, Paths
 
 try:  # only the config subcommand needs var_annot
     from var_annot.config import write_config
@@ -55,23 +56,6 @@ GENE_COL = "gene"
 # selected_variants.tsv columns used; var_annot output columns filled
 SELECTED_COLS: tuple[str, ...] = ("chr", "pos", "a1", "a2", "source", "gene")
 VARIANT_ID_SEP = ":"
-# `paths` names, in output order (project files, then resources)
-PROJECT_PATHS: tuple[tuple[str, str], ...] = (
-    ("genes", ProjectPaths.GENES),
-    ("clinvar", ProjectPaths.CLINVAR),
-    ("vep", ProjectPaths.VEP),
-    ("config", ProjectPaths.CONFIG),
-    ("output", ProjectPaths.OUTPUT),
-)
-RESOURCE_PATHS: tuple[tuple[str, str], ...] = (
-    ("vcv_db", Resources.VCV_DB),
-    ("rcv_db", Resources.RCV_DB),
-    ("vcf_dir", Resources.VCF_DIR),
-    ("am", Resources.AM),
-    ("gof", Resources.GOF),
-    ("reference", Resources.REFERENCE),
-    ("vep_extract", Resources.VEP_EXTRACT),
-)
 
 
 class InputError(Exception):
@@ -88,7 +72,7 @@ class ExtraSources(NamedTuple):
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-# GENES, GZIP AND PATHS
+# GENES, GZIP AND PATHS UNDER A ROOT
 
 def panel_genes(panel: Path) -> list[str]:
     """Return the unique, non-empty genes of a gene panel, in file order.
@@ -149,22 +133,22 @@ def gzip_file(src: Path, dest: Path) -> Path:
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def default_paths(root: Path) -> list[tuple[str, str]]:
-    """Return the default paths of annotate_variants.sh.
+def under_root(path: Path, root: Path) -> Path:
+    """Return a project file's path below another project root.
 
     Parameters
     ----------
+    path : `pathlib.Path`
+        A `FileNames` path, below `Paths.HERE`.
     root : `pathlib.Path`
-        Project root (not resolved).
+        Project root to use instead (not resolved).
 
     Returns
     -------
-    paths : `list` [`tuple` [`str`, `str`]]
-        ``(name, path)``: `PROJECT_PATHS` joined to `root`, then
-        `RESOURCE_PATHS` as they are.
+    path : `pathlib.Path`
+        `path` relative to `Paths.HERE`, joined to `root`.
     """
-    project = [(name, str(root / rel)) for name, rel in PROJECT_PATHS]
-    return [*project, *RESOURCE_PATHS]
+    return root / path.relative_to(Paths.HERE)
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -386,9 +370,6 @@ def _init_cmd_args() -> argparse.ArgumentParser:
     gz = commands.add_parser("gzip", help="Gzip a file deterministically.")
     gz.add_argument("--src", type=Path, required=True, help="Plain file.")
     gz.add_argument("--dest", type=Path, required=True, help="Output .gz.")
-    paths = commands.add_parser("paths", help="Print the default paths.")
-    paths.add_argument("--root", type=Path, required=True,
-                       help="Project root.")
     config = commands.add_parser("config", help="Write the var_annot TOML.")
     for name, what in (
         ("out", "TOML to write (replaced if it exists)."),
@@ -411,10 +392,10 @@ def _init_cmd_args() -> argparse.ArgumentParser:
                           help="Project root (default file locations).")
     selected.add_argument(
         "--variants", type=Path, default=None,
-        help=f"var_annot output (default: ROOT/{ProjectPaths.OUTPUT}).")
+        help="var_annot output (default: FileNames.ANNOTATED_VARIANTS).")
     selected.add_argument(
         "--selected", type=Path, default=None,
-        help=f"Selected sites (default: ROOT/{ProjectPaths.SELECTED}).")
+        help="Selected sites (default: FileNames.SELECTED_VARIANTS).")
     return parser
 
 
@@ -451,13 +432,11 @@ def main(argv: list[str] | None = None) -> int:
             print("\n".join(panel_genes(args.panel)))
         elif args.command == "gzip":
             gzip_file(args.src, args.dest)
-        elif args.command == "paths":
-            for name, path in default_paths(args.root):
-                print(f"{name}\t{path}")
         elif args.command == "selected":
-            variants = args.variants or args.root / ProjectPaths.OUTPUT
-            n_rows = add_selected(
-                variants, args.selected or args.root / ProjectPaths.SELECTED)
+            variants = args.variants or under_root(
+                FileNames.ANNOTATED_VARIANTS, args.root)
+            n_rows = add_selected(variants, args.selected or under_root(
+                FileNames.SELECTED_VARIANTS, args.root))
             log_info(f"selected: {n_rows} rows appended to {variants}")
         else:
             _write_config(args)

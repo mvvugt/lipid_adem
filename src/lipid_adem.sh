@@ -3,19 +3,13 @@
 # SETUP
 #
 # REFERENCE OUTLINE ONLY -- do not run end-to-end.
-set -euo pipefail
 
-case "$(uname)" in
-    Linux)
-        ROOT="${HOME}/projects/lipid_adem"
-        ;;
-    Darwin)
-        ROOT="${HOME}/Documents/work.nosync/projects/lipid_adem"
-        ;;
-    *)
-        echo "Unknown system"
-        ;;
-esac
+# constants next to this script (project_constants.sh): sets PROJECT_ROOT
+# shellcheck disable=SC1091  # on PATH, resolved at runtime
+. bh_constants.sh
+bh_source_constants "$(dirname "${BASH_SOURCE[0]}")/project_constants.sh"
+set -euo pipefail
+readonly ROOT="${PROJECT_ROOT}"
 
 # shellcheck source=/dev/null
 . "${ROOT}"/src/functions.sh
@@ -27,17 +21,12 @@ readonly MARVEL_ENV="marvel_${MARVEL_HASH}"
 readonly MARVEL_SRC="${HOME}/software/marvel_${MARVEL_HASH}"
 readonly SLURM_ARRAY="${MARVEL_SRC}/resources/workflows/slurm_array.sh"
 # extract chunks + the final (aggregate + associate) runs on them
-readonly MARVEL_RUN="${ROOT}/data/temp/marvel"
+readonly MARVEL_RUN="${PATHS_MARVEL_RUN}"
 # APOE diplotype runs (associate only, no chunks)
-readonly MARVEL_APOE_RUN="${ROOT}/data/temp/marvel_apoe"
+readonly MARVEL_APOE_RUN="${PATHS_MARVEL_APOE_RUN}"
 # one row per run, written by create_config.py:
 # analysis, subset, stage (final|associate), prefix, config
-readonly MARVEL_RUNS="${ROOT}/data/raw/marvel_runs.tsv"
-
-# DIRECTORIES
-DATA_DIR="/gpfs/work2/0/aus20644/data"
-REF_DIR="${DATA_DIR}/resources/human_genome/b38"
-LOF_DIR="${DATA_DIR}/ukbiobank/genetics/b38/lof"
+readonly MARVEL_RUNS="${FILENAMES_MARVEL_RUNS}"
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -181,39 +170,33 @@ submit_marvel_runs() {
 #
 # [snellius] query ClinVar for the genes, VEP extract (SLURM job, waits) and
 # annotation, all sources, 3 CETP GoF sites (data/raw/selected_variants.tsv);
+# other inputs: defaults of project_constants (FileNames, Resources)
 "${ROOT}"/src/annotate_variants.sh                                             \
     -s clinvar,vep,annotate,selected                                           \
     -r "${ROOT}"                                                               \
-    -g "${ROOT}"/data/raw/gene_list.txt                                        \
-    -c "${ROOT}"/data/raw/lipid_clinvar_variants.tsv.gz                        \
-    -d "${DATA_DIR}"/resources/clinvar/clinvar_vcv_261031.db                   \
-    -D "${DATA_DIR}"/resources/clinvar/clinvar_rcv_261031.db                   \
-    -e "${ROOT}"/data/temp/vep_varannot_gene_csq.tsv.gz                        \
-    -a "${DATA_DIR}"/resources/annotations/AlphaMissense_hg38.sorted.tsv.bgz   \
-    -G "${DATA_DIR}"/resources/annotations/gofcards_hg38.tsv.bgz               \
-    -R "${REF_DIR}"/Homo_sapiens.GRCh38.dna.primary_assembly.fa.gz             \
+    -c "${PATHS_DATA_RAW}"/lipid_clinvar_variants.tsv.gz                       \
     --env var_annot --clinvar_env var_annot -v
 
 # Previous annotation (data/processed/lipid_annotated_variants.tsv.gz), kept
 # for the comparison in docs/carrier_counts_rerun.md:
 # [snellius] VEP/LOFTEE consequences per gene, region read from the
 # indexed per-chromosome VEP VCFs (-p pattern with {chrom})
-sbatch "${ROOT}"/src/vep_extract.sh -r "${ROOT}" -o "${ROOT}"/data/temp        \
-    -d "${LOF_DIR}" -g "${ROOT}"/data/raw/gene_list.txt                        \
+sbatch "${ROOT}"/src/vep_extract.sh -r "${ROOT}" -o "${PATHS_DATA_TEMP}"      \
+    -d "${RESOURCES_VCF_DIR}" -g "${FILENAMES_GENE_LIST}"                      \
     -p "chr{chrom}_merged_vep.vcf.gz" -v
 
 # [snellius] LOFTEE HC PTVs on the canonical transcript
 run_mamba biomed-api "${ROOT}"/src/annotate_ptv.py
 
 # [local] query ClinVar for all variants in the curated genes
-mapfile -t genes < <(cut -f1 "${ROOT}/data/raw/gene_list.txt")
+mapfile -t genes < <(cut -f1 "${FILENAMES_GENE_LIST}")
 runlog run --id clinvar_filter --order 40 --root "${ROOT}" --                  \
     mamba run --no-capture-output -n clinvar-build                             \
     clinvar-filter                                                             \
     "${HOME}/Documents/work.nosync/data/clinvar/clinvar_vcv.db"                \
     --rcv-db "${HOME}/Documents/work.nosync/data/clinvar/clinvar_rcv.db"       \
     -g "${genes[@]}"                                                           \
-    -o "${ROOT}/data/raw/clinvar_variants.tsv"                                 \
+    -o "${FILENAMES_CLINVAR_VARIANTS}"                                         \
     -vvv
 
 # [snellius] annotate clinvar variants
@@ -247,9 +230,8 @@ realpath "${ROOT}"/../cetp_marvel/data/temp/*plink*vcf.gz |
 "${ROOT}"/src/submit_two_source.sh                                             \
     -c "${ROOT}"/config/marvel_config.toml                                     \
     -p "${ROOT}"/data/raw/plink_gene_vcfs.txt                                  \
-    -P "${LOF_DIR}"'/chr{chrom}_merged_vep.vcf.gz'                             \
-    -R "${REF_DIR}/Homo_sapiens.GRCh38.dna.primary_assembly.fa.gz"             \
-    -o "${ROOT}"/data/temp/marvel                                              \
+    -P "${RESOURCES_VCF_DIR}"'/chr{chrom}_merged_vep.vcf.gz'                   \
+    -R "${RESOURCES_REFERENCE}"                                                \
     -o "${MARVEL_RUN}" -a "${SLURM_ARRAY}" -e "${MARVEL_ENV}"                 \
     -m '2023 BCFtools/1.18-GCC-12.3.0'
 
@@ -284,7 +266,7 @@ run_mamba biomed-api "${ROOT}"/src/gwas_cat_prep.py
 TASKS="${ROOT}"/data/temp/tasks.tsv
 STEP=10
 N_TASKS=$(( ($(wc -l < "${TASKS}") - 1 + STEP - 1) / STEP ))
-TASK_LOGS="${ROOT}"/src/logs/filter_task_logs
+TASK_LOGS="${PATHS_FILTER_TASK_LOGS}"
 mkdir -p "${TASK_LOGS}"
 
 sbatch --array=1-"${N_TASKS}"%20 --partition=rome --cpus-per-task=1        \
@@ -325,7 +307,7 @@ run_mamba biomed-api "${ROOT}"/src/match_variants.py
 # AD sites of matched_variants.tsv.gz. Needs lipid_variants.tsv and
 # matched_variants.tsv.gz
 sbatch --partition=rome --cpus-per-task=1 --mem=8G --time=04:00:00          \
-    --job-name=burden_exposure --output="${ROOT}"/src/logs/%x_%j.log           \
+    --job-name=burden_exposure --output="${PATHS_SRC_LOGS}"/%x_%j.log          \
     --wrap "mamba run --no-capture-output -n prot_misc \
         python ${ROOT}/src/burden_exposure.py --mask-lists"
 
@@ -339,7 +321,7 @@ submit_marvel_runs burden_fb 8 16G 04:00:00
 # burden_exposure_summary.tsv.gz, read by meta_analysis.py and
 # figure_utils.py); streams <prefix>.exposures.tsv.gz in chunks
 sbatch --partition=rome --cpus-per-task=1 --mem=8G --time=01:00:00          \
-    --job-name=burden_summary --output="${ROOT}"/src/logs/%x_%j.log            \
+    --job-name=burden_summary --output="${PATHS_SRC_LOGS}"/%x_%j.log           \
     --wrap "mamba run --no-capture-output -n prot_misc \
         python ${ROOT}/src/burden_exposure.py --summary"
 

@@ -41,7 +41,11 @@ VERBOSE_TO_STDERR=1
 echo_prog_name "$0"
 set_verbose_arg
 
-REPO="${FLAGS_repo}"
+# constants of the repo (-r): sets PROJECT_ROOT
+# shellcheck disable=SC1091  # on PATH, resolved at runtime
+. bh_constants.sh
+bh_source_constants "${FLAGS_repo}/src/project_constants.sh"
+REPO="${PROJECT_ROOT}"
 WB_DIR="${FLAGS_wb_dir}"
 
 # Use the project root already given via -w/--wb_dir as RUN_LOG.md's home.
@@ -102,7 +106,7 @@ aou-concepts search                                                            \
 #   - "exclude" if people with only that code should not be included
 #   - remove rows that should not be excluded
 # reduce file to necessary columns and move to repo
-cut -f1-7 "${WORKING_DIR}"/data/temp/aou_search_draft.tsv > "${REPO}"/config/aou_phenotype_definitions.sv
+cut -f1-7 "${WORKING_DIR}"/data/temp/aou_search_draft.tsv > "${REPO}"/config/aou_phenotype_definitions.tsv
 
 # check that file is correct input and extract the phenotypes
 aou-concepts check                                                             \
@@ -116,18 +120,18 @@ aou-phenotype \
 # QC on resulting output
 python "${REPO}"/src/aou_measurements_qc.py                                    \
     --measurements "${WORKING_DIR}"/data/raw/aou_pheno.measurements.tsv.gz     \
-    --out-prefix "${REPO}"/data/raw/aou_meas_qc                                \
+    --out-prefix "${PATHS_DATA_RAW}"/aou_meas_qc                               \
     --cleaned-out "${WORKING_DIR}"/data/processed/aou_measurements_clean.tsv.gz
 python "${REPO}"/src/aou_events.py                                             \
     --conditions "${WORKING_DIR}"/data/raw/aou_pheno.conditions.tsv.gz         \
     --persons "${WORKING_DIR}"/data/raw/aou_pheno.persons.tsv.gz               \
     --cdr-cutoff 2025-01-01                                                    \
-    --out-prefix "${REPO}"/data/temp/aou_events                                \
+    --out-prefix "${PATHS_DATA_TEMP}"/aou_events                               \
     --events-out "${WORKING_DIR}"/data/processed/aou_events.tsv.gz
 
 python "${REPO}"/src/aou_measurements_inspect.py                               \
     --measurements "${WORKING_DIR}"/data/raw/aou_pheno.measurements.tsv.gz     \
-    --phenotype LDL_C APOA1 --out-prefix "${REPO}"/data/temp/aou_meas_inspect
+    --phenotype LDL_C APOA1 --out-prefix "${PATHS_DATA_TEMP}"/aou_meas_inspect
 
 # carriers of the var_annot variants (all sources), aggregate per gene for
 # every source and for AM + PTV, then the overviews per gene and per
@@ -139,10 +143,10 @@ python "${REPO}"/src/aou_measurements_inspect.py                               \
 # -q: genotype QC as in arrhythmarvel (FT PASS and AoU site filters), plus
 # the before/after-QC tables (*_genes_qc_*, *_variants_qc_raw). Carriers
 # already extracted: add -k; site filters already read: add -K.
-VARIANTS="${REPO}/data/processed/lipid_varannot_variants.tsv.gz"
+VARIANTS="${FILENAMES_ANNOTATED_VARIANTS}"
 AOU_VARIANTS="${WB_DIR}/data/processed/lipid_varannot_aou_variants.tsv.gz"
 python "${REPO}"/src/selected_variants.py --variants "${VARIANTS}"          \
-    --selected "${REPO}"/data/raw/selected_variants.tsv                        \
+    --selected "${FILENAMES_SELECTED_VARIANTS}"                                \
     -o "${AOU_VARIANTS}" --force
 CARRIER_NAME="lipid_varannot"
 CARRIERS_PREFIX="${WB_DIR}/data/raw"
@@ -156,7 +160,7 @@ SAMPLES="${HOME}/workspace/workspace-bucket/genetics/aou_v9_wgs_samples.tsv.gz"
 "${REPO}"/src/run_overview.sh -i "${AOU_VARIANTS}" -a "${AOU_VARIANTS}"        \
     -c "${CARRIERS_PREFIX}/${CARRIER_NAME}"                                    \
     -o "${WB_DIR}"/data/processed/aou_carriers                                 \
-    -M "${REPO}"/data/processed/aou_carriers                                   \
+    -M "${PATHS_DATA_PROC}"/aou_carriers                                       \
     -n "${CARRIER_NAME}" -l label -m 'am,ptv' -S "${SAMPLES}" -q -k -v
 
 # outcome counts by carrier status (masked; no CV_DEATH). Population:
@@ -167,7 +171,7 @@ python "${REPO}"/src/aou_carrier_events.py                                     \
     --events "${WB_DIR}"/data/processed/aou_events.tsv.gz                      \
     --samples "${SAMPLES}"                                                     \
     --carriers "${AOU_CARRIERS}"                                               \
-    --out-prefix "${REPO}"/data/temp/aou_carrier_events --force
+    --out-prefix "${PATHS_DATA_TEMP}"/aou_carrier_events --force
 
 # Register each finished result to be moved into OUTPUT once the whole
 # script has completed without error.
