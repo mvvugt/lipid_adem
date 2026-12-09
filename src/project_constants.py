@@ -377,8 +377,10 @@ class Burden:
 class Aou:
     """All of Us settings."""
     # variant sources in the carrier-event counts (aou_carrier_events.py):
-    # the aou-aggregate categories <GENE>_<source> that are kept
-    CARRIER_SOURCES: tuple[str, ...] = ("am", "ptv", "am_ptv", "selectedgof")
+    # the aou-aggregate categories <GENE>_<source> that are kept. The
+    # per-variant SelectedGoF categories (selected_variants.py) are always
+    # added, with het and hom rows.
+    CARRIER_SOURCES: tuple[str, ...] = ("am", "ptv", "am_ptv")
 
 
 class Apoe:

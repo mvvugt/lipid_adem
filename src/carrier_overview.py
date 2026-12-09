@@ -14,8 +14,13 @@ writes per source set one row per gene plus a ``total`` row:
 The total row counts unique carriers, with stats over each person's summed
 allele count. ``--sources`` restricts the source sets before masking.
 
-Ported from rv_gen. Pandas only; copy next to ``aou_functions.py`` on
-Workbench.
+A per-variant source set (``selectedgof_<rsid>``, see
+``selected_variants.py``) holds one variant, so its allele count is the
+genotype: after its carrier row come a het row (``<set>_het``, count 1)
+and a hom row (``<set>_hom``, count 2), and there is no total row.
+
+Ported from rv_gen. Pandas only; copy next to ``aou_functions.py``,
+``selected_variants.py`` and ``project_constants.py`` on Workbench.
 """
 
 
@@ -42,6 +47,12 @@ from aou_functions import (
     is_small,
     run_cli,
     write_all,
+)
+from selected_variants import (
+    GENOTYPE_COUNTS,
+    genotype_label,
+    is_genotype_source,
+    split_genotype,
 )
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -231,6 +242,58 @@ def total_row(rows: pd.DataFrame, counts: pd.DataFrame) -> dict[str, object]:
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+def genotype_rows(
+    row: dict[str, object], category: str, counts: pd.DataFrame
+) -> list[dict[str, object]]:
+    """The het and hom rows of one per-variant category.
+
+    Parameters
+    ----------
+    row : `dict` [`str`, `object`]
+        The category's overview row (`OUT_COLUMNS`).
+    category : `str`
+        The category, e.g. ``CETP_selectedgof_rs5882``.
+    counts : `pd.DataFrame`
+        Per person allele counts; no column means no carriers.
+
+    Returns
+    -------
+    rows : `list` [`dict` [`str`, `object`]]
+        `OUT_COLUMNS` rows, het then hom: sources ``<sources>_het`` /
+        ``_hom``, people with allele count 1 / 2, n_variants_read 1 when
+        there is one, frequency and stats over those people.
+
+    Raises
+    ------
+    OverviewError
+        If an allele count is above 2 (more than one variant).
+    """
+    if category in counts.columns:
+        values = counts[category]
+    else:
+        values = pd.Series(dtype="int64")
+    if (values > max(GENOTYPE_COUNTS.values())).any():
+        raise OverviewError(
+            f"{category}: allele count above 2, so not one variant"
+        )
+    sample_size = int(row["sample_size"])
+    rows = []
+    for genotype, n_alleles in GENOTYPE_COUNTS.items():
+        carried = values[values == n_alleles]
+        rows.append({
+            GENE_COL: row[GENE_COL],
+            SOURCES_COL: genotype_label(str(row[SOURCES_COL]), genotype),
+            "n_variants": row["n_variants"],
+            "n_variants_read": int(len(carried) > 0),
+            CARRIERS_COL: len(carried),
+            "sample_size": sample_size,
+            FREQ_COL: carrier_freq(len(carried), sample_size),
+            **carrier_stats(carried),
+        })
+    return rows
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def build_overview(summary: pd.DataFrame, counts: pd.DataFrame) -> pd.DataFrame:
     """Gene rows plus a total row per source set (raw counts).
 
@@ -245,7 +308,14 @@ def build_overview(summary: pd.DataFrame, counts: pd.DataFrame) -> pd.DataFrame:
     -------
     overview : `pd.DataFrame`
         `OUT_COLUMNS`; source sets single first, genes sorted, total last.
-        `FREQ_COL` is ``n_carriers / sample_size``.
+        `FREQ_COL` is ``n_carriers / sample_size``. A per-variant set
+        (`is_genotype_source`) has per gene its carrier row then its
+        `genotype_rows`, and no total.
+
+    Raises
+    ------
+    OverviewError
+        If a per-variant category has an allele count above 2.
     """
     freqs = [
         carrier_freq(n, size)
@@ -259,8 +329,14 @@ def build_overview(summary: pd.DataFrame, counts: pd.DataFrame) -> pd.DataFrame:
     rows: list[dict[str, object]] = []
     for key in sorted(summary[SOURCES_COL].unique(), key=_set_order):
         part = summary[summary[SOURCES_COL] == key].sort_values(GENE_COL)
-        rows.extend(part[list(OUT_COLUMNS)].to_dict("records"))
-        rows.append(total_row(part, counts))
+        records = part[list(OUT_COLUMNS)].to_dict("records")
+        if not is_genotype_source(key):
+            rows.extend(records)
+            rows.append(total_row(part, counts))
+            continue
+        for record, category in zip(records, part["category"], strict=True):
+            rows.append(record)
+            rows.extend(genotype_rows(record, category, counts))
     return pd.DataFrame(rows, columns=list(OUT_COLUMNS))
 
 
@@ -325,6 +401,7 @@ def _hidden_cells(
     sets = {
         i: frozenset(s.split(SOURCE_SEP)) for i, s in table[SOURCES_COL].items()
     }
+    carrier_rows, genotypes = _genotype_groups(table)
     if variants is not None:
         # the per-variant list does not change, so one pass is enough
         for i, gene in table[GENE_COL].items():
@@ -356,7 +433,48 @@ def _hidden_cells(
                     if is_small(n[j] - n[i], absolute=True):
                         hidden[j] = SECONDARY_LABEL
                         changed = True
+        # carrier = het + hom: one hidden genotype hides the other
+        for group, rows in genotypes.items():
+            carrier = carrier_rows.get(group)
+            if carrier is None or carrier in hidden:
+                continue
+            if any(i in hidden for i in rows):
+                for i in rows:
+                    if i not in hidden:
+                        hidden[i] = SECONDARY_LABEL
+                        changed = True
     return hidden
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+def _genotype_groups(
+    table: pd.DataFrame,
+) -> tuple[dict[tuple[str, str], int], dict[tuple[str, str], list[int]]]:
+    """Find the carrier and genotype rows of each per-variant set.
+
+    Parameters
+    ----------
+    table : `pd.DataFrame`
+        Overview (`GENE_COL`, `SOURCES_COL`).
+
+    Returns
+    -------
+    carrier_rows, genotypes : `tuple` [`dict`, `dict`]
+        Per (gene, per-variant set): the row index of its carrier row,
+        and the row indices of its het and hom rows.
+    """
+    carrier_rows: dict[tuple[str, str], int] = {}
+    genotypes: dict[tuple[str, str], list[int]] = {}
+    for i, gene, sources in zip(
+        table.index, table[GENE_COL], table[SOURCES_COL], strict=True
+    ):
+        if is_genotype_source(sources):
+            carrier_rows[(gene, sources)] = i
+            continue
+        parts = split_genotype(sources)
+        if parts is not None:
+            genotypes.setdefault((gene, parts[0]), []).append(i)
+    return carrier_rows, genotypes
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -393,6 +511,10 @@ def mask_overview(
        per-variant n_carriers of its variants (`_shown_variant_sum`) is
        1-19 either way: the per-variant list (``variant_carriers.py``)
        would otherwise give away a hidden variant.
+
+    5. A het or hom row of a per-variant set -> `SECONDARY_LABEL` when
+       the other one is hidden and the carrier row is shown (carriers =
+       het + hom would give it away).
 
     n_variants and n_variants_read are not participant counts and stay.
     Only the rows in `table` are compared, so restrict before masking.

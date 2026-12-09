@@ -12,7 +12,9 @@ sites failing the AoU site filters. Reads ``<prefix>.aggregate_summary``,
   ``total`` row: input variants, variants and carriers before QC
   (``*_called``: any call of the allele) and after QC (``*_pass``), and
   carriers lost (``called - pass``). The total row has no before-QC
-  carriers (``NA``): aou-aggregate does not give them per person.
+  carriers (``NA``): aou-aggregate does not give them per person. The
+  het and hom rows of a per-variant source set (``carrier_overview.py``)
+  have no before-QC counts either (``NA``).
 - ``<out>_genes_qc_masked.tsv.gz``: the same, masked (`mask_genes_qc`);
   ``n_carriers_pass`` is masked exactly as ``n_carriers`` in
   ``carrier_overview.py``'s ``_genes_masked`` table.
@@ -50,6 +52,7 @@ from aou_functions import (
     run_cli,
     write_all,
 )
+from selected_variants import split_genotype
 from variant_carriers import restrict_sources, wanted_sources
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -129,6 +132,8 @@ def genes_qc_table(summary: pd.DataFrame, counts: pd.DataFrame) -> pd.DataFrame:
         `GENES_QC_COLUMNS`, rows in the order of `co.build_overview`
         (same index). Total rows: variant counts summed over genes,
         unique carriers after QC, `NOT_AVAILABLE` before QC and lost.
+        Het and hom rows of a per-variant set: after QC only,
+        `NOT_AVAILABLE` before QC (variants and carriers) and lost.
 
     Raises
     ------
@@ -154,6 +159,10 @@ def genes_qc_table(summary: pd.DataFrame, counts: pd.DataFrame) -> pd.DataFrame:
         if gene == co.TOTAL_LABEL:
             part = keyed.xs(sources, level=SOURCES_COL)
             out[CALLED_VARIANTS] = int(part[CALLED_VARIANTS].sum())
+            out[CALLED_CARRIERS] = NOT_AVAILABLE
+            out[LOST_CARRIERS] = NOT_AVAILABLE
+        elif split_genotype(sources) is not None:
+            out[CALLED_VARIANTS] = NOT_AVAILABLE
             out[CALLED_CARRIERS] = NOT_AVAILABLE
             out[LOST_CARRIERS] = NOT_AVAILABLE
         else:
@@ -185,10 +194,11 @@ def _hidden_called(
     Returns
     -------
     hidden : `dict` [`int`, `str`]
-        Row index -> `PRIMARY_LABEL` or `SECONDARY_LABEL`; total rows
-        (`NOT_AVAILABLE`) are never listed. Rules in `mask_genes_qc`.
+        Row index -> `PRIMARY_LABEL` or `SECONDARY_LABEL`; rows without
+        before-QC carriers (`NOT_AVAILABLE`: totals, het and hom rows) are
+        never listed. Rules in `mask_genes_qc`.
     """
-    genes = table[table[GENE_COL] != co.TOTAL_LABEL]
+    genes = table[table[CALLED_CARRIERS] != NOT_AVAILABLE]
     called = {i: int(v) for i, v in genes[CALLED_CARRIERS].items()}
     passed = {i: int(v) for i, v in genes[PASS_CARRIERS].items()}
     sets = {

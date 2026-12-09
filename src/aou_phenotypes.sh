@@ -130,13 +130,20 @@ python "${REPO}"/src/aou_measurements_inspect.py                               \
     --phenotype LDL_C APOA1 --out-prefix "${REPO}"/data/temp/aou_meas_inspect
 
 # carriers of the var_annot variants (all sources), aggregate per gene for
-# every source and every combination of sources, then the overviews per
-# gene and per variant: raw (person_id in aggregate.tsv.gz) to the mirror,
-# masked to the repo. The list holds a1/a2 and label (lipids) columns.
+# every source and for AM + PTV, then the overviews per gene and per
+# variant: raw (person_id in aggregate.tsv.gz) to the mirror, masked to
+# the repo. The list holds a1/a2 and label (lipids) columns. Each
+# SelectedGoF variant gets its own source (SelectedGoF_<rsid>) in a
+# workspace copy of the list, so it is its own category with het and hom
+# rows in the overviews and the outcome counts.
 # -q: genotype QC as in arrhythmarvel (FT PASS and AoU site filters), plus
 # the before/after-QC tables (*_genes_qc_*, *_variants_qc_raw). Carriers
 # already extracted: add -k; site filters already read: add -K.
 VARIANTS="${REPO}/data/processed/lipid_varannot_variants.tsv.gz"
+AOU_VARIANTS="${WB_DIR}/data/processed/lipid_varannot_aou_variants.tsv.gz"
+python "${REPO}"/src/selected_variants.py --variants "${VARIANTS}"          \
+    --selected "${REPO}"/data/raw/selected_variants.tsv                        \
+    -o "${AOU_VARIANTS}" --force
 CARRIER_NAME="lipid_varannot"
 CARRIERS_PREFIX="${WB_DIR}/data/raw"
 # WGS sample ids of the release (person_id: bucket only), made once per
@@ -146,11 +153,11 @@ CARRIERS_PREFIX="${WB_DIR}/data/raw"
 # the CDR is 0 for everyone, so this file defines who has WGS.
 aou-samples -v
 SAMPLES="${HOME}/workspace/workspace-bucket/genetics/aou_v9_wgs_samples.tsv.gz"
-"${REPO}"/src/run_overview.sh -i "${VARIANTS}" -a "${VARIANTS}"                \
+"${REPO}"/src/run_overview.sh -i "${AOU_VARIANTS}" -a "${AOU_VARIANTS}"        \
     -c "${CARRIERS_PREFIX}/${CARRIER_NAME}"                                    \
     -o "${WB_DIR}"/data/processed/aou_carriers                                 \
     -M "${REPO}"/data/processed/aou_carriers                                   \
-    -n "${CARRIER_NAME}" -l label -m all -S "${SAMPLES}" -q -k -v
+    -n "${CARRIER_NAME}" -l label -m 'am,ptv' -S "${SAMPLES}" -q -k -v
 
 # outcome counts by carrier status (masked; no CV_DEATH). Population:
 # events persons (has_ehr_data) that are in the WGS samples file.

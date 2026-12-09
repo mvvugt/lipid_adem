@@ -3,7 +3,10 @@
 Number of cases per outcome among carriers in AoU: one row per carrier
 category ``<GENE>_<source>`` for the sources in
 ``project_constants.Aou.CARRIER_SOURCES`` (edit there), ``n_carriers``,
-then one column per outcome with the carrier cases.
+then one column per outcome with the carrier cases. Every per-variant
+category ``<GENE>_selectedgof_<rsid>`` (``selected_variants.py``: one
+variant, so the allele count is the genotype) is added too, each followed
+by a ``_het`` row (count 1) and a ``_hom`` row (count 2).
 
 Inputs:
 
@@ -22,13 +25,14 @@ Rules:
 - population: persons in the events file (``has_ehr_data``) and in the
   samples file (WGS); none is an error. Carriers outside it are ignored
   (logged);
-- carrier: allele count >= 1 in the category;
+- carrier: allele count >= 1 in the category; het / hom: count 1 / 2 in
+  a per-variant category (a count above 2 is an error);
 - ``CV_DEATH`` is never used (too few recorded causes of death);
 - counts 1 to ``--min-count`` - 1 are written as ``<N``.
 
 Output ``<prefix>_counts.tsv`` has no ``person_id``. Pandas only
 (``gs://`` paths need ``gcsfs``); copy next to ``aou_functions.py``,
-``aou_events.py`` and ``project_constants.py``.
+``aou_events.py``, ``selected_variants.py`` and ``project_constants.py``.
 """
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -53,6 +57,11 @@ from aou_functions import (
     write_table,
 )
 from project_constants import Aou
+from selected_variants import (
+    GENOTYPE_COUNTS,
+    genotype_label,
+    is_genotype_source,
+)
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # CONSTANTS
@@ -210,6 +219,24 @@ def select_categories(
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+def select_genotype_categories(categories: Sequence[str]) -> list[str]:
+    """Keep the per-variant ``<GENE>_selectedgof_<rsid>`` categories.
+
+    Parameters
+    ----------
+    categories : `Sequence` [`str`]
+        Category names of the carriers file, ``<GENE>_<source>``.
+
+    Returns
+    -------
+    kept : `list` [`str`]
+        The categories whose source `is_genotype_source`, file order.
+    """
+    return [cat for cat in categories
+            if is_genotype_source(cat.partition("_")[2])]
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def select_outcomes(
     outcomes: Sequence[str], wanted: Sequence[str] | None,
 ) -> list[str]:
@@ -247,9 +274,22 @@ def select_outcomes(
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # COUNTS
 
+def _count_row(
+    name: str, status: pd.DataFrame, outcomes: Sequence[str],
+    min_count: int,
+) -> list[str]:
+    """One masked row: name, persons and cases per outcome among them."""
+    row = [name, mask_count(len(status), min_count)]
+    row += [mask_count((status[outcome] == 1).sum(), min_count)
+            for outcome in outcomes]
+    return row
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def counts_table(
     events: pd.DataFrame, carriers: pd.DataFrame,
     min_count: int = MIN_COUNT,
+    genotype_categories: Sequence[str] = (),
 ) -> pd.DataFrame:
     """Carriers and carrier cases per outcome, masked.
 
@@ -263,22 +303,37 @@ def counts_table(
         columns); persons outside ``events`` are ignored.
     min_count : `int`, optional, default: `MIN_COUNT`
         Counts 1 to ``min_count - 1`` are written as ``<min_count``.
+    genotype_categories : `Sequence` [`str`], optional, default: ``()``
+        Columns of ``carriers`` holding one variant: each also gets a
+        ``_het`` (count 1) and a ``_hom`` (count 2) row.
 
     Returns
     -------
     table : `pd.DataFrame`
         ``category, n_carriers``, then one column per outcome (events
         order) with the carrier cases; one row per category (carriers
-        order); all text.
+        order), genotype rows right after their category; all text.
+
+    Raises
+    ------
+    CarrierEventsError
+        If a genotype category has an allele count above 2.
     """
     counts = carriers.reindex(events.index, fill_value=0)
     rows = []
     for category in counts.columns:
-        status = events.loc[counts[category] >= 1]
-        row = [category, mask_count(len(status), min_count)]
-        row += [mask_count((status[outcome] == 1).sum(), min_count)
-                for outcome in events.columns]
-        rows.append(row)
+        values = counts[category]
+        rows.append(_count_row(category, events.loc[values >= 1],
+                               events.columns, min_count))
+        if category not in genotype_categories:
+            continue
+        if (values > max(GENOTYPE_COUNTS.values())).any():
+            raise CarrierEventsError(
+                f"{category}: allele count above 2, so not one variant")
+        for genotype, n_alleles in GENOTYPE_COUNTS.items():
+            rows.append(_count_row(genotype_label(category, genotype),
+                                   events.loc[values == n_alleles],
+                                   events.columns, min_count))
     return pd.DataFrame(rows,
                         columns=["category", "n_carriers", *events.columns])
 
@@ -333,8 +388,13 @@ def run(args: argparse.Namespace) -> None:
     carriers = read_carriers(args.carriers)
     categories = select_categories(list(carriers.columns),
                                    Aou.CARRIER_SOURCES)
+    genotypes = select_genotype_categories(list(carriers.columns))
     _LOG.info("sources (project_constants.Aou.CARRIER_SOURCES): %s",
               ", ".join(Aou.CARRIER_SOURCES))
+    _LOG.info("per-variant categories (het and hom rows added): %s",
+              ", ".join(genotypes) or "none")
+    keep = set(categories) | set(genotypes)
+    columns = [cat for cat in carriers.columns if cat in keep]
     wgs = read_sample_ids(args.samples)
     pop = events.loc[events.index.isin(wgs), outcomes]
     _LOG.info("population (events and WGS samples): %d of %d in the "
@@ -345,7 +405,8 @@ def run(args: argparse.Namespace) -> None:
     outside = (~carriers.index.isin(pop.index)).sum()
     _LOG.info("carriers file: %d persons, %d outside the population "
               "(ignored)", len(carriers), outside)
-    write_table(counts_table(pop, carriers[categories], args.min_count),
+    write_table(counts_table(pop, carriers[columns], args.min_count,
+                             genotypes),
                 args.counts_path)
 
 

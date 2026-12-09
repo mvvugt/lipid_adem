@@ -42,6 +42,7 @@ from aou_functions import (
     run_cli,
     write_all,
 )
+from selected_variants import SELECTED_SOURCE, is_genotype_source
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # CONSTANTS
@@ -97,7 +98,8 @@ SOURCE_FIELDS: dict[str, tuple[str, ...]] = {
         "gof_animal_model",
         "gof_cell_model",
     ),
-    # hand-picked sites (annotation_files.py selected): no own fields
+    # hand-picked sites (annotation_files.py selected): no own fields;
+    # also used by their per-variant sources (`_field_key`)
     "selectedgof": (),
 }
 # separator of distinct values within one cell
@@ -211,6 +213,18 @@ def restrict_sources(
 # ANNOTATION
 
 
+def _field_key(source: str) -> str:
+    """Return the `SOURCE_FIELDS` key of a lower-case source.
+
+    A per-variant source (``selectedgof_<rsid>``, selected_variants.py)
+    has the fields of ``selectedgof``; any other source is its own key.
+    """
+    if is_genotype_source(source):
+        return SELECTED_SOURCE.lower()
+    return source
+
+
+
 def _distinct(values: pd.Series) -> str:
     """Join the distinct non-empty values, in order of first appearance."""
     seen = dict.fromkeys(v for v in values if v != "")
@@ -226,7 +240,7 @@ def collapse_source(annotation: pd.DataFrame, source: str) -> pd.DataFrame:
     annotation : `pd.DataFrame`
         The annotation, every cell a string.
     source : `str`
-        Lower-case source, a key of `SOURCE_FIELDS`.
+        Lower-case source whose `_field_key` is in `SOURCE_FIELDS`.
 
     Returns
     -------
@@ -243,7 +257,7 @@ def collapse_source(annotation: pd.DataFrame, source: str) -> pd.DataFrame:
             strict=True,
         )
     ]
-    fields = list(SOURCE_FIELDS[source])
+    fields = list(SOURCE_FIELDS[_field_key(source)])
     out = rows[fields].assign(**{KEY_COL: keys})
     return out.groupby(KEY_COL, sort=False)[fields].agg(_distinct)
 
@@ -283,13 +297,16 @@ def carriers_table(
     split = [_split(c) for c in kept[SOURCES_COL]]
     present = {s for parts in split for s in parts}
     field_sources = sources if sources is not None else sorted(present)
-    unknown = [s for s in field_sources if s not in SOURCE_FIELDS]
+    unknown = [s for s in field_sources if _field_key(s) not in SOURCE_FIELDS]
     if unknown:
         raise CarriersError(
             f"no annotation fields defined for source(s): {', '.join(unknown)}"
         )
-    field_sources = [s for s in SOURCE_FIELDS if s in field_sources]
-    needed = [f for s in field_sources for f in SOURCE_FIELDS[s]]
+    order = list(SOURCE_FIELDS)
+    field_sources = sorted(
+        set(field_sources), key=lambda s: (order.index(_field_key(s)), s)
+    )
+    needed = [f for s in field_sources for f in SOURCE_FIELDS[_field_key(s)]]
     missing = [c for c in needed if c not in annotation.columns]
     if missing:
         raise CarriersError(
