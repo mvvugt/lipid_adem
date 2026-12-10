@@ -141,7 +141,7 @@ python "${REPO}"/src/aou_measurements_inspect.py                               \
 # already extracted: add -k; site filters already read: add -K.
 VARIANTS="${REPO}/data/processed/lipid_varannot_variants.tsv.gz"
 AOU_VARIANTS="${WB_DIR}/data/processed/lipid_varannot_aou_variants.tsv.gz"
-python "${REPO}"/src/selected_variants.py --variants "${VARIANTS}"          \
+python "${REPO}"/src/selected_variants.py --variants "${VARIANTS}"             \
     --selected "${REPO}"/data/raw/selected_variants.tsv                        \
     -o "${AOU_VARIANTS}" --force
 CARRIER_NAME="lipid_varannot"
@@ -157,7 +157,7 @@ SAMPLES="${HOME}/workspace/workspace-bucket/genetics/aou_v9_wgs_samples.tsv.gz"
     -c "${CARRIERS_PREFIX}/${CARRIER_NAME}"                                    \
     -o "${WB_DIR}"/data/processed/aou_carriers                                 \
     -M "${REPO}"/data/processed/aou_carriers                                   \
-    -n "${CARRIER_NAME}" -l label -m 'am,ptv' -S "${SAMPLES}" -q -k -v
+    -n "${CARRIER_NAME}" -l label -m 'am,ptv' -S "${SAMPLES}" -q -k -K -v
 
 # outcome counts by carrier status (masked; no CV_DEATH). Population:
 # events persons (has_ehr_data) that are in the WGS samples file.
