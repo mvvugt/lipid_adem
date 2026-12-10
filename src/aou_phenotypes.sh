@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+
+
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 USAGE=$(cat <<EOF
 ====== aou_phenotypes ======
@@ -16,12 +18,11 @@ EOF
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # SETUP
-# TODO this script contains manual steps, so should never be run at once
-# (linearly). Please fix so that is possible
+# TODO model after lipid_adem.sh, so it can be run (no manual running)
 
 . shflags
 
-DEFINE_string 'repo' "$HOME/repos/lipid_adem" 'Repo directory of the project' 'r'
+DEFINE_string 'repo' "${HOME}/repos/lipid_adem" 'Repo directory of the project' 'r'
 DEFINE_string 'wb_dir' "${HOME}/workspace/workspace-bucket/lipid_adem" \
     'Project dir on workbench (repo mirror, for sensitive data)' 'w'
 DEFINE_string 'tmp_dir' '' \
@@ -58,9 +59,6 @@ runlog_setup
 set -euo pipefail
 
 # Chain runlog's teardown (writes RUN_LOG.md) with bh_init.sh's clean_exit
-# (moves MOVE_FROM/MOVE_TO into OUTPUT) - bash keeps only the last-set EXIT
-# trap, and clean_exit's own exit-code capture must see the real exit code,
-# not _runlog_teardown's internal commands' exit codes, hence the subshell.
 _combined_exit_trap() {
     local exit_code="$?"
     # set -e still applies inside the trap: without this, a failing exit
@@ -91,10 +89,13 @@ log_info "results will be moved to on success: ${WB_DIR}"
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # START
 
-# TODO setup aou-tools
+# TODO first make sure aou-tools is present
+# TODO make sure init is only run if was not yet done before
+out="$(aou-init)" && eval "$out"
+# create AoU WGS sample list
+aou-samples -v
 
-# match existing AoU disease codes to proposed ones (--dry-run for estimate
-# first)
+# match existing AoU disease codes to proposed ones (--dry-run for estimate)
 log_info "matching codes"
 aou-concepts search                                                            \
     --spec "${REPO}"/config/aou_concepts_spec.tsv                              \
@@ -129,33 +130,21 @@ python "${REPO}"/src/aou_events.py                                             \
     --out-prefix "${PATHS_DATA_TEMP}"/aou_events                               \
     --events-out "${WORKING_DIR}"/data/processed/aou_events.tsv.gz
 
+# process measurements
 python "${REPO}"/src/aou_measurements_inspect.py                               \
     --measurements "${WORKING_DIR}"/data/raw/aou_pheno.measurements.tsv.gz     \
     --phenotype LDL_C APOA1 --out-prefix "${PATHS_DATA_TEMP}"/aou_meas_inspect
 
-# carriers of the var_annot variants (all sources), aggregate per gene for
-# every source and for AM + PTV, then the overviews per gene and per
-# variant: raw (person_id in aggregate.tsv.gz) to the mirror, masked to
-# the repo. The list holds a1/a2 and label (lipids) columns. Each
-# SelectedGoF variant gets its own source (SelectedGoF_<rsid>) in a
-# workspace copy of the list, so it is its own category with het and hom
-# rows in the overviews and the outcome counts.
-# -q: genotype QC as in arrhythmarvel (FT PASS and AoU site filters), plus
-# the before/after-QC tables (*_genes_qc_*, *_variants_qc_raw). Carriers
-# already extracted: add -k; site filters already read: add -K.
+# aggregate and separate selected variants
 VARIANTS="${FILENAMES_ANNOTATED_VARIANTS}"
 AOU_VARIANTS="${WB_DIR}/data/processed/lipid_varannot_aou_variants.tsv.gz"
 python "${REPO}"/src/selected_variants.py --variants "${VARIANTS}"          \
     --selected "${FILENAMES_SELECTED_VARIANTS}"                                \
     -o "${AOU_VARIANTS}" --force
+
+# TODO move all constants to the top (or separate file?)
 CARRIER_NAME="lipid_varannot"
 CARRIERS_PREFIX="${WB_DIR}/data/raw"
-# WGS sample ids of the release (person_id: bucket only), made once per
-# release on the Hail cluster: aou-samples writes the default
-# $WORKSPACE_BUCKET/genetics/aou_v9_wgs_samples.tsv.gz, or keeps it if it
-# exists. Read here through the bucket mount. has_whole_genome_variant in
-# the CDR is 0 for everyone, so this file defines who has WGS.
-aou-samples -v
 SAMPLES="${HOME}/workspace/workspace-bucket/genetics/aou_v9_wgs_samples.tsv.gz"
 "${REPO}"/src/run_overview.sh -i "${AOU_VARIANTS}" -a "${AOU_VARIANTS}"        \
     -c "${CARRIERS_PREFIX}/${CARRIER_NAME}"                                    \
@@ -163,8 +152,7 @@ SAMPLES="${HOME}/workspace/workspace-bucket/genetics/aou_v9_wgs_samples.tsv.gz"
     -M "${PATHS_DATA_PROC}"/aou_carriers                                       \
     -n "${CARRIER_NAME}" -l label -m 'am,ptv' -S "${SAMPLES}" -q -k -v
 
-# outcome counts by carrier status (masked; no CV_DEATH). Population:
-# events persons (has_ehr_data) that are in the WGS samples file.
+# outcome counts by carrier status. Population: EHR + WGS data available
 AOU_CARRIERS="${WB_DIR}/data/processed/aou_carriers/"\
 "${CARRIER_NAME}.lipids.aggregate.tsv.gz"
 python "${REPO}"/src/aou_carrier_events.py                                     \
@@ -173,6 +161,7 @@ python "${REPO}"/src/aou_carrier_events.py                                     \
     --carriers "${AOU_CARRIERS}"                                               \
     --out-prefix "${PATHS_DATA_TEMP}"/aou_carrier_events --force
 
+# TODO remove or modify if useful
 # Register each finished result to be moved into OUTPUT once the whole
 # script has completed without error.
 MOVE_FROM+=("${WORKING_DIR}/")
