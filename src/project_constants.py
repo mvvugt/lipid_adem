@@ -402,13 +402,43 @@ class Burden:
     SUMMARY_CHUNK_ROWS: int = 5_000_000
 
 
-class Aou:
-    """All of Us settings."""
-    # variant sources in the carrier-event counts (aou_carrier_events.py):
-    # the aou-aggregate categories <GENE>_<source> that are kept. The
-    # per-variant SelectedGoF categories (selected_variants.py) are always
-    # added, with het and hom rows.
-    CARRIER_SOURCES: tuple[str, ...] = ("am", "ptv", "am_ptv")
+class CarrierOutcome:
+    """Carriers x outcomes overview, UKB and AoU (aou_carrier_events.py,
+    ukb_carrier_events.py, carrier_outcome_overview.py).
+
+    Edit `SOURCES` to change the variant sources of the whole overview.
+    The per-variant SelectedGoF categories (selected_variants.py) are
+    always added, with het and hom rows.
+    """
+    # variant sources, AoU names: the aou-aggregate categories
+    # <GENE>_<source> (sources lower case, combinations joined by "_")
+    SOURCES: tuple[str, ...] = ("am_ptv",)
+    # AoU source -> UKB burden mask (`Burden.VARIANT_SETS` key)
+    UKB_MASKS: dict[str, str] = {
+        "am": "am",
+        "ptv": "ptv",
+        "clinvar": "clinvar",
+        "am_ptv": "ptv_am",
+        "am_clinvar": "am_clinvar",
+        "clinvar_ptv": "lof",
+        "am_clinvar_ptv": "ptv_clinvar_am",
+    }
+    # overview outcome -> (UKB phenotype column, AoU events outcome)
+    OUTCOMES: dict[str, tuple[str, str]] = {
+        "alzheimers_dementia": ("alzheimers_disease_combined", "AD"),
+        "all_cause_dementia": ("all_cause_dementia_combined", "DEM_ALL"),
+        "vascular_dementia": ("vascular_dementia_algo", "DEM_VASC"),
+        "frontotemporal_dementia": ("frontotemporal_dementia_algo",
+                                    "DEM_FTD"),
+        "ascvd": ("ascvd_ii", "CHD"),
+    }
+    # UKB subset of the marvel runs counted (all ancestries)
+    UKB_SUBSET: str = "all_apoe"
+    # marvel analyses: gene burden masks and per-variant runs
+    UKB_BURDEN_ANALYSIS: str = "burden"
+    UKB_VARIANT_ANALYSIS: str = "variant"
+    # rows per chunk when reading a marvel exposure table
+    CHUNK_ROWS: int = 5_000_000
 
 
 class Apoe:
@@ -483,7 +513,9 @@ class RunlogOrder:
     UKB_CARRIER_COUNTS: int = 23
     CARRIER_COUNTS_PTV_AM: int = 24
     MARVEL_RESULTS_TABLE: int = 25
+    UKB_CARRIER_EVENTS: int = 26
     COMPARE_MARVEL_RUNS: int = 27
+    CARRIER_OUTCOME_OVERVIEW: int = 28
     MERGE_ASSOCIATIONS: int = 30
     MATCH_VARIANTS: int = 40
     META_ANALYSIS: int = 50
@@ -1376,6 +1408,16 @@ class FileNames:
     # (combine_carrier_counts.py)
     CARRIER_COUNTS_PTV_AM: Path = (
         Paths.TABLES / "aou_ukb_ptv_am_carrier_counts.tsv"
+    )
+    # carriers x outcomes, long (`CarrierOutcome`): UKB from the marvel
+    # runs (ukb_carrier_events.py, Snellius, unmasked), AoU from the
+    # Workbench (aou_carrier_events.py, masked, copied here by hand)
+    UKB_CARRIER_EVENTS: Path = Paths.TABLES / "ukb_carrier_events.tsv"
+    AOU_CARRIER_EVENTS: Path = Paths.TABLES / "aou_carrier_events.tsv"
+    # both side by side, one row per gene/category x outcome
+    # (carrier_outcome_overview.py)
+    CARRIER_OUTCOME_OVERVIEW: Path = (
+        Paths.TABLES / "carrier_outcome_overview.tsv"
     )
     # burden masks as a long variant list for new marvel (one row per
     # site and mask, category `VariantListColumns.MASK`; `{suffix}` ""
