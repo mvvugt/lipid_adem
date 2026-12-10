@@ -1,0 +1,86 @@
+category	outcome	n_samples	n_cases	n_carriers	n_carrier_cases	n_noncarriers	n_noncarrier_cases
+ANGPTL3_am_ptv	alzheimers_disease_combined	469587	4876	1624	17	467963	4859
+ANGPTL3_am_ptv	all_cause_dementia_combined	469587	10870	1624	33	467963	10837
+ANGPTL3_am_ptv	vascular_dementia_algo	469587	2317	1624	7	467963	2310
+ANGPTL3_am_ptv	frontotemporal_dementia_algo	469587	326	1624	1	467963	325
+ANGPTL3_am_ptv	ascvd_ii	469587	69317	1624	215	467963	69102
+APOA1_am_ptv	alzheimers_disease_combined	377436	4066	27	0	377409	4066
+APOA1_am_ptv	all_cause_dementia_combined	377436	8942	27	0	377409	8942
+APOA1_am_ptv	vascular_dementia_algo	377436	1921	27	0	377409	1921
+APOA1_am_ptv	frontotemporal_dementia_algo	377436	268	27	0	377409	268
+APOA1_am_ptv	ascvd_ii	377436	55889	27	4	377409	55885
+APOB_am_ptv	alzheimers_disease_combined	377436	4066	1224	15	376212	4051
+APOB_am_ptv	all_cause_dementia_combined	377436	8942	1224	29	376212	8913
+APOB_am_ptv	vascular_dementia_algo	377436	1921	1224	7	376212	1914
+APOB_am_ptv	frontotemporal_dementia_algo	377436	268	1224	1	376212	267
+APOB_am_ptv	ascvd_ii	377436	55889	1224	151	376212	55738
+CETP_am_ptv	alzheimers_disease_combined	469587	4876	947	4	468640	4872
+CETP_am_ptv	all_cause_dementia_combined	469587	10870	947	16	468640	10854
+CETP_am_ptv	vascular_dementia_algo	469587	2317	947	2	468640	2315
+CETP_am_ptv	frontotemporal_dementia_algo	469587	326	947	1	468640	325
+CETP_am_ptv	ascvd_ii	469587	69317	947	113	468640	69204
+HMGCR_am_ptv	alzheimers_disease_combined	469587	4876	397	4	469190	4872
+HMGCR_am_ptv	all_cause_dementia_combined	469587	10870	397	14	469190	10856
+HMGCR_am_ptv	vascular_dementia_algo	469587	2317	397	5	469190	2312
+HMGCR_am_ptv	frontotemporal_dementia_algo	469587	326	397	1	469190	325
+HMGCR_am_ptv	ascvd_ii	469587	69317	397	56	469190	69261
+NPC1L1_am_ptv	alzheimers_disease_combined	469587	4876	2415	21	467172	4855
+NPC1L1_am_ptv	all_cause_dementia_combined	469587	10870	2415	57	467172	10813
+NPC1L1_am_ptv	vascular_dementia_algo	469587	2317	2415	8	467172	2309
+NPC1L1_am_ptv	frontotemporal_dementia_algo	469587	326	2415	4	467172	322
+NPC1L1_am_ptv	ascvd_ii	469587	69317	2415	321	467172	68996
+PCSK9_am_ptv	alzheimers_disease_combined	469587	4876	1519	15	468068	4861
+PCSK9_am_ptv	all_cause_dementia_combined	469587	10870	1519	39	468068	10831
+PCSK9_am_ptv	vascular_dementia_algo	469587	2317	1519	6	468068	2311
+PCSK9_am_ptv	frontotemporal_dementia_algo	469587	326	1519	1	468068	325
+PCSK9_am_ptv	ascvd_ii	469587	69317	1519	169	468068	69148
+PPARA_am_ptv	alzheimers_disease_combined	469587	4876	1209	18	468378	4858
+PPARA_am_ptv	all_cause_dementia_combined	469587	10870	1209	39	468378	10831
+PPARA_am_ptv	vascular_dementia_algo	469587	2317	1209	7	468378	2310
+PPARA_am_ptv	frontotemporal_dementia_algo	469587	326	1209	0	468378	326
+PPARA_am_ptv	ascvd_ii	469587	69317	1209	210	468378	69107
+CETP_selectedgof_rs5880	alzheimers_disease_combined	469502	4876	49142	532	420360	4344
+CETP_selectedgof_rs5880	all_cause_dementia_combined	469502	10870	49142	1146	420360	9724
+CETP_selectedgof_rs5880	vascular_dementia_algo	469502	2317	49142	224	420360	2093
+CETP_selectedgof_rs5880	frontotemporal_dementia_algo	469502	326	49142	50	420360	276
+CETP_selectedgof_rs5880	ascvd_ii	469502	69303	49142	7517	420360	61786
+CETP_selectedgof_rs5880_het	alzheimers_disease_combined			47723	513		
+CETP_selectedgof_rs5880_het	all_cause_dementia_combined			47723	1109		
+CETP_selectedgof_rs5880_het	vascular_dementia_algo			47723	216		
+CETP_selectedgof_rs5880_het	frontotemporal_dementia_algo			47723	50		
+CETP_selectedgof_rs5880_het	ascvd_ii			47723	7289		
+CETP_selectedgof_rs5880_hom	alzheimers_disease_combined			1419	19		
+CETP_selectedgof_rs5880_hom	all_cause_dementia_combined			1419	37		
+CETP_selectedgof_rs5880_hom	vascular_dementia_algo			1419	8		
+CETP_selectedgof_rs5880_hom	frontotemporal_dementia_algo			1419	0		
+CETP_selectedgof_rs5880_hom	ascvd_ii			1419	228		
+CETP_selectedgof_rs5882	alzheimers_disease_combined	469559	4876	418802	4357	50757	519
+CETP_selectedgof_rs5882	all_cause_dementia_combined	469559	10870	418802	9684	50757	1186
+CETP_selectedgof_rs5882	vascular_dementia_algo	469559	2317	418802	2057	50757	260
+CETP_selectedgof_rs5882	frontotemporal_dementia_algo	469559	326	418802	290	50757	36
+CETP_selectedgof_rs5882	ascvd_ii	469559	69315	418802	62044	50757	7271
+CETP_selectedgof_rs5882_het	alzheimers_disease_combined			204229	2102		
+CETP_selectedgof_rs5882_het	all_cause_dementia_combined			204229	4768		
+CETP_selectedgof_rs5882_het	vascular_dementia_algo			204229	989		
+CETP_selectedgof_rs5882_het	frontotemporal_dementia_algo			204229	129		
+CETP_selectedgof_rs5882_het	ascvd_ii			204229	30291		
+CETP_selectedgof_rs5882_hom	alzheimers_disease_combined			214573	2255		
+CETP_selectedgof_rs5882_hom	all_cause_dementia_combined			214573	4916		
+CETP_selectedgof_rs5882_hom	vascular_dementia_algo			214573	1068		
+CETP_selectedgof_rs5882_hom	frontotemporal_dementia_algo			214573	161		
+CETP_selectedgof_rs5882_hom	ascvd_ii			214573	31753		
+CETP_selectedgof_rs1800777	alzheimers_disease_combined	469577	4876	34816	371	434761	4505
+CETP_selectedgof_rs1800777	all_cause_dementia_combined	469577	10870	34816	803	434761	10067
+CETP_selectedgof_rs1800777	vascular_dementia_algo	469577	2317	34816	156	434761	2161
+CETP_selectedgof_rs1800777	frontotemporal_dementia_algo	469577	326	34816	36	434761	290
+CETP_selectedgof_rs1800777	ascvd_ii	469577	69315	34816	5343	434761	63972
+CETP_selectedgof_rs1800777_het	alzheimers_disease_combined			34087	361		
+CETP_selectedgof_rs1800777_het	all_cause_dementia_combined			34087	784		
+CETP_selectedgof_rs1800777_het	vascular_dementia_algo			34087	152		
+CETP_selectedgof_rs1800777_het	frontotemporal_dementia_algo			34087	36		
+CETP_selectedgof_rs1800777_het	ascvd_ii			34087	5220		
+CETP_selectedgof_rs1800777_hom	alzheimers_disease_combined			729	10		
+CETP_selectedgof_rs1800777_hom	all_cause_dementia_combined			729	19		
+CETP_selectedgof_rs1800777_hom	vascular_dementia_algo			729	4		
+CETP_selectedgof_rs1800777_hom	frontotemporal_dementia_algo			729	0		
+CETP_selectedgof_rs1800777_hom	ascvd_ii			729	123		
