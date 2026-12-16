@@ -53,4 +53,4 @@ bin/
 results/
 
 # exceptions
-!data/processed/arrhythmia_gnomad_frequencies.tsv.gz
+!data/processed/lipid_gnomad_frequencies.tsv.gz

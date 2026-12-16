@@ -228,7 +228,7 @@ RUNLOG_LOG_FILE="${PATHS_LOGS}"/annotation_log.md                              \
     mamba run -n var_annot                                                     \
     "${ROOT}"/src/gnomad_frequencies.py                                        \
     --variants "${FILENAMES_ANNOTATED_VARIANTS}"                               \
-    --output "${PATHS_PROC_DATA}"/arrhythmia_gnomad_frequencies.tsv.gz         \
+    --output "${PATHS_PROC_DATA}"/lipid_gnomad_frequencies.tsv.gz              \
     --retries 10
 
 # UKB genotype prep (ukb_geno_prep.sh)
