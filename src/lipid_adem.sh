@@ -221,6 +221,20 @@ realpath "${ROOT}"/../cetp_marvel/data/temp/*plink*vcf.gz |
 run_mamba biomed-api "${ROOT}"/src/create_config.py
 
 
+### Variant frequencies
+
+# gnomAD frequencies of all annotated variants (needs internet)
+RUNLOG_LOG_FILE="${PATHS_LOGS}"/annotation_log.md                              \
+    mamba run -n var_annot                                                     \
+    "${ROOT}"/src/gnomad_frequencies.py                                        \
+    --variants "${FILENAMES_ANNOTATED_VARIANTS}"                               \
+    --output "${PATHS_PROC_DATA}"/arrhythmia_gnomad_frequencies.tsv.gz         \
+    --retries 10
+
+# UKB genotype prep (ukb_geno_prep.sh)
+"$ROOT"/src/annotate_extract_variants.sh
+
+
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # APOE DIPLOTYPE
 # Each diplotype vs all others; all samples and EUR (overall).

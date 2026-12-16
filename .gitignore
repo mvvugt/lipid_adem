@@ -52,6 +52,5 @@ data/
 bin/
 results/
 
-# personal helpers
-TODO.md
-graphify*
+# exceptions
+!data/processed/arrhythmia_gnomad_frequencies.tsv.gz
