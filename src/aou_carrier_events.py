@@ -52,7 +52,13 @@ outcomes differ by the carriers excluded from one of them). Check the
 masked table by eye before export.
 
 ``<prefix>_counts_raw.tsv`` holds the unmasked counts: keep it in the
-workspace. No ``person_id`` in either. Pandas only (``gs://`` paths need
+workspace. No ``person_id`` in either.
+
+``<prefix>_samples.tsv`` (one row, may leave the workspace: only the
+three large totals) holds the samples file name, ``n_wgs_samples`` (its
+rows: the denominator of the aou-aggregate carrier counts),
+``n_events`` and ``n_population`` (events persons in the samples file).
+A total below ``--min-count`` is an error. Pandas only (``gs://`` paths need
 ``gcsfs``); copy next to ``aou_functions.py``, ``aou_events.py``,
 ``selected_variants.py`` and ``project_constants.py``.
 """
@@ -110,6 +116,14 @@ COUNT_COLUMNS: tuple[str, ...] = (
     N_NONCARRIER_CASES,
 )
 OUT_COLUMNS: tuple[str, ...] = (CATEGORY_COL, OUTCOME_COL, *COUNT_COLUMNS)
+# <prefix>_samples.tsv columns
+SAMPLES_FILE_COL: str = "samples_file"
+N_WGS_SAMPLES: str = "n_wgs_samples"
+N_EVENTS: str = "n_events"
+N_POPULATION: str = "n_population"
+SAMPLES_COLUMNS: tuple[str, ...] = (
+    SAMPLES_FILE_COL, N_WGS_SAMPLES, N_EVENTS, N_POPULATION,
+)
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -532,6 +546,48 @@ def mask_table(
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+def samples_table(
+    samples_path: str, n_wgs: int, n_events: int, n_population: int,
+    min_count: int = MIN_COUNT,
+) -> pd.DataFrame:
+    """One-row table of the sample totals behind the counts.
+
+    Parameters
+    ----------
+    samples_path : `str`
+        The ``--samples`` file (local or ``gs://``); only its file name is
+        written.
+    n_wgs : `int`
+        Rows of the samples file (WGS samples of the release).
+    n_events : `int`
+        Persons in the events file.
+    n_population : `int`
+        Events persons in the samples file.
+    min_count : `int`, optional, default: `MIN_COUNT`
+        Smallest total allowed out of the workspace.
+
+    Returns
+    -------
+    table : `pd.DataFrame`
+        `SAMPLES_COLUMNS`, one row.
+
+    Raises
+    ------
+    CarrierEventsError
+        If a total is below ``min_count``.
+    """
+    totals = {N_WGS_SAMPLES: n_wgs, N_EVENTS: n_events,
+              N_POPULATION: n_population}
+    small = [name for name, n in totals.items() if n < min_count]
+    if small:
+        raise CarrierEventsError(
+            f"sample totals below {min_count}: {', '.join(small)}")
+    row = {SAMPLES_FILE_COL: samples_path.rstrip("/").rsplit("/", 1)[-1],
+           **totals}
+    return pd.DataFrame([row], columns=list(SAMPLES_COLUMNS))
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # CLI
 
 def _init_cmd_args() -> argparse.ArgumentParser:
@@ -550,8 +606,9 @@ def _init_cmd_args() -> argparse.ArgumentParser:
         help="aou-aggregate <run>.<label>.aggregate.tsv.gz "
         "(local or gs://)")
     add("--out-prefix", required=True,
-        help="report prefix: <prefix>_counts.tsv (masked) and "
-        "<prefix>_counts_raw.tsv (workspace only)")
+        help="report prefix: <prefix>_counts.tsv (masked), "
+        "<prefix>_samples.tsv (totals) and <prefix>_counts_raw.tsv "
+        "(workspace only)")
     add("--outcome", nargs="+",
         help="outcomes to keep (default: the AoU outcomes of "
         "project_constants.CarrierOutcome.OUTCOMES)")
@@ -574,7 +631,8 @@ def _parse_cmd_args(
         args.outcome = [aou for _, aou in CarrierOutcome.OUTCOMES.values()]
     args.counts_path = f"{args.out_prefix}_counts.tsv"
     args.raw_path = f"{args.out_prefix}_counts_raw.tsv"
-    for path in (args.counts_path, args.raw_path):
+    args.samples_path = f"{args.out_prefix}_samples.tsv"
+    for path in (args.counts_path, args.raw_path, args.samples_path):
         if not args.force and exists(path):
             parser.error(f"output exists (use --force): {path}")
     return args
@@ -610,6 +668,9 @@ def run(args: argparse.Namespace) -> None:
     write_table(raw, args.raw_path)
     write_table(mask_table(raw, args.min_count, genotypes),
                 args.counts_path)
+    write_table(samples_table(args.samples, len(wgs), len(events),
+                              len(pop), args.min_count),
+                args.samples_path)
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
