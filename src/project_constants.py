@@ -439,6 +439,11 @@ class CarrierOutcome:
     UKB_VARIANT_ANALYSIS: str = "variant"
     # rows per chunk when reading a marvel exposure table
     CHUNK_ROWS: int = 5_000_000
+    # AoU WGS samples the aou-aggregate carriers are counted in: rows of
+    # aou_v9_wgs_samples.tsv.gz, counted on the Workbench 2026-12-15.
+    # TODO: read FileNames.AOU_CARRIER_EVENTS_SAMPLES instead once the
+    # next aou_carrier_events.py run is copied here
+    AOU_WGS_N_SAMPLES: int = 535_662
 
 
 class Apoe:
@@ -516,6 +521,7 @@ class RunlogOrder:
     UKB_CARRIER_EVENTS: int = 26
     COMPARE_MARVEL_RUNS: int = 27
     CARRIER_OUTCOME_OVERVIEW: int = 28
+    OUTCOME_TOTALS: int = 29
     MERGE_ASSOCIATIONS: int = 30
     MATCH_VARIANTS: int = 40
     META_ANALYSIS: int = 50
@@ -1414,11 +1420,17 @@ class FileNames:
     # Workbench (aou_carrier_events.py, masked, copied here by hand)
     UKB_CARRIER_EVENTS: Path = Paths.TABLES / "ukb_carrier_events.tsv"
     AOU_CARRIER_EVENTS: Path = Paths.TABLES / "aou_carrier_events.tsv"
+    # sample counts of that run (aou_carrier_events.py <prefix>_samples.tsv)
+    AOU_CARRIER_EVENTS_SAMPLES: Path = (
+        Paths.TABLES / "aou_carrier_events_samples.tsv"
+    )
     # both side by side, one row per gene/category x outcome
     # (carrier_outcome_overview.py)
     CARRIER_OUTCOME_OVERVIEW: Path = (
         Paths.TABLES / "carrier_outcome_overview.tsv"
     )
+    # events and samples per outcome: UKB, AoU and total (outcome_totals.py)
+    OUTCOME_TOTALS: Path = Paths.TABLES / "outcome_totals.tsv"
     # burden masks as a long variant list for new marvel (one row per
     # site and mask, category `VariantListColumns.MASK`; `{suffix}` ""
     # or `Burden.FALLBACK_SUFFIX`; sites only, committed)

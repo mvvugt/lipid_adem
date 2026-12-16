@@ -48,32 +48,6 @@ Output:
 - last run: 2026-12-07 21:28:24
 - commit: `8091d6c` (dirty)
 
-Δ vs previous run (was `c91df4d` (dirty)):
-```diff
-@@ -1,14 +1,7 @@
--[info]  2026-10-16 13:14:39 Reading ClinVar variants from /Users/marionvanvugt/Documents/work.nosync/projects/lipid_adem/data/raw/clinvar_variants.tsv
--[info]  2026-10-16 13:14:39 Read 313818 rows
--[info]  2026-10-16 13:14:39 9922 rows have an aggregate P/LP ac_classification; 3 of them without an assembly dropped
--[info]  2026-10-16 13:14:39 Kept 9919 rows after filtering
--[info]  2026-10-16 13:14:39 Review-status scope-reduction summary:
--                                                                                                                         scope  n_unique_variants  n_variants_removed_cumulative  n_variants_removed_this_step
--                                                                                     All review statuses (every tier included)                549                              0                             0
--Include: reviewed by expert panel + criteria provided, multiple submitters, no conflicts + criteria provided, single submitter                482                             67                            67
--                                      Include: reviewed by expert panel + criteria provided, multiple submitters, no conflicts                249                            300                           233
--                                                                                             Include: reviewed by expert panel                218                            331                            31
--[info]  2026-10-16 13:14:39 Wrote review-status summary to /Users/marionvanvugt/Documents/work.nosync/projects/lipid_adem/data/processed/pah_variants_review_status_summary.tsv
--[info]  2026-10-16 13:14:39 Widened 3648 assembly-duplicated rows into 1900 variant/condition rows
--[info]  2026-10-16 13:14:39 549 unique variants identified
--[info]  2026-10-16 13:14:39 Writing 1900 rows to /Users/marionvanvugt/Documents/work.nosync/projects/lipid_adem/data/processed/plp_variants.tsv
-+[info]  2026-12-07 21:16:41 vep: /home/mvanvugt/projects/lipid_adem/data/temp/vep_varannot_gene_csq.tsv.gz exists, skipping (-f to redo)
-+[info]  2026-12-07 21:16:41 root: /home/mvanvugt/projects/lipid_adem; steps: clinvar vep annotate; sources: clinvar vep am gof
-+[info]  2026-12-07 21:16:41 gene list: /home/mvanvugt/projects/lipid_adem/data/raw/gene_list.txt
-+[info]  2026-12-07 21:16:44 clinvar: querying 8 genes
-+[info]  2026-12-07 21:28:10 clinvar: wrote /home/mvanvugt/projects/lipid_adem/data/raw/lipid_clinvar_variants.tsv.gz
-+[info]  2026-12-07 21:28:13 wrote /home/mvanvugt/projects/lipid_adem/config/annotation.toml: clinvar, vep, am, gof
-+[info]  2026-12-07 21:28:24 annotate: wrote /home/mvanvugt/projects/lipid_adem/data/processed/lipid_varannot_variants.*
-```
-
 Output:
 ```text
 [info]  2026-12-07 21:16:41 vep: /home/mvanvugt/projects/lipid_adem/data/temp/vep_varannot_gene_csq.tsv.gz exists, skipping (-f to redo)
@@ -1631,13 +1605,14 @@ Output:
 
 ## [24] combine_carrier_counts (`combine_carrier_counts.py`)
 - first run: 2026-11-24 10:44:56
-- last run: 2026-11-24 10:57:35
-- commit: `4e2448a` (dirty)
+- last run: 2026-12-15 10:25:47
+- commit: `unknown`
 
 Output:
 ```text
-[stage] 2026-11-24 10:57:35 AoU + UKB carrier counts (am / ptv / am+ptv)
-[info]  2026-11-24 10:57:35 wrote 24 rows to /Users/marionvanvugt/Documents/work.nosync/projects/lipid_adem/tables/aou_ukb_ptv_am_carrier_counts.tsv
+[stage] 2026-12-15 10:25:47 AoU + UKB carrier counts (am / ptv / am+ptv)
+[info]  2026-12-15 10:25:47 AoU WGS sample size: 535662
+[info]  2026-12-15 10:25:47 wrote 24 rows to /Users/marionvanvugt/Documents/work.nosync/projects/lipid_adem/tables/aou_ukb_ptv_am_carrier_counts.tsv
 
 ```
 
@@ -1741,6 +1716,20 @@ Output:
 
 ```
 
+## [28] carrier_outcome_overview (`src/carrier_outcome_overview.py`)
+- first run: 2026-12-10 21:31:14
+- last run: 2026-12-10 21:31:14
+- commit: `unknown`
+
+Output:
+```text
+[info]  2026-12-10 21:31:14 sources (project_constants.CarrierOutcome.SOURCES): am_ptv
+[info]  2026-12-10 21:31:14 ukb_carrier_events.tsv: 85 rows, sources am_ptv, selectedgof_rs1800777, selectedgof_rs5880, selectedgof_rs5882
+[info]  2026-12-10 21:31:14 aou_carrier_events.tsv: 85 rows, sources am_ptv, selectedgof_rs1800777, selectedgof_rs5880, selectedgof_rs5882
+[info]  2026-12-10 21:31:14 wrote 85 rows to /Users/marionvanvugt/Documents/work.nosync/projects/lipid_adem/tables/carrier_outcome_overview.tsv
+
+```
+
 ## [28] compare_results (`/gpfs/home6/mvanvugt/projects/lipid_adem/validation/compare_results.py --left validation/ref/61e2d7b/step10_variant_bin.results.tsv.gz --left-format new --right /gpfs/home6/mvanvugt/projects/lipid_adem/data/temp/marvel_f1a3a8a/f1a3a8a_variant_bin.results.tsv.gz --right-format new --rtol 1e-6 --out-dir /scratch-local/mvanvugt.28896425/tmp.3SeI2ER2TM/task_1`)
 - first run: 2026-10-26 11:32:16
 - last run: 2026-11-04 15:31:04
@@ -1791,6 +1780,17 @@ Output:
 [info]  2026-10-30 16:04:05 PCSK9: carrier changes (summed over keys) {'n_lost_non_carrier': 0, 'n_lost_missing': 0, 'n_lost_not_sampled': 0, 'n_lost_not_read': 0, 'n_gained': 0, 'n_gained_old_missing': 0, 'n_gained_not_in_old': 0}
 [info]  2026-10-30 16:04:05 wrote 0 rows to /gpfs/home6/mvanvugt/projects/lipid_adem/data/temp/validation/step8/8a_lost_carriers.tsv.gz
 [info]  2026-10-30 16:04:05 lost carrier IDs (individual-level) in /gpfs/home6/mvanvugt/projects/lipid_adem/data/temp/validation/step8/8a_lost_carriers.tsv.gz
+
+```
+
+## [29] outcome_totals (`outcome_totals.py`)
+- first run: 2026-12-12 19:28:37
+- last run: 2026-12-15 09:52:25
+- commit: `unknown`
+
+Output:
+```text
+[info]  2026-12-15 09:52:25 wrote 5 outcomes to /Users/marionvanvugt/Documents/work.nosync/projects/lipid_adem/tables/outcome_totals.tsv
 
 ```
 

@@ -332,6 +332,25 @@ run_mamba var_annot "${ROOT}"/src/ukb_carrier_counts.py
 # (tables/aou_ukb_ptv_am_carrier_counts.tsv)
 run_mamba var_annot "${ROOT}"/src/combine_carrier_counts.py
 
+# [snellius] after the all_apoe burden runs and the per-variant extract:
+# samples, cases, carriers and carrier / non-carrier cases per category
+# (CarrierOutcome.SOURCES + selected GoF, het/hom) and outcome
+# (tables/ukb_carrier_events.tsv); streams <prefix>.exposures.tsv.gz
+sbatch --partition=rome --cpus-per-task=1 --mem=8G --time=01:00:00          \
+    --job-name=ukb_carrier_events --output="${PATHS_SRC_LOGS}"/%x_%j.log       \
+    --wrap "mamba run --no-capture-output -n prot_misc \
+        python ${ROOT}/src/ukb_carrier_events.py"
+# [local] UKB and AoU carriers x outcomes side by side; AoU: copy the masked
+# Workbench <prefix>_counts.tsv of aou_carrier_events.py (aou_phenotypes.sh)
+# to tables/aou_carrier_events.tsv first, and <prefix>_samples.tsv to
+# tables/aou_carrier_events_samples.tsv (AoU WGS sample size; replaces
+# CarrierOutcome.AOU_WGS_N_SAMPLES in combine_carrier_counts.py)
+# (tables/carrier_outcome_overview.tsv)
+run_mamba var_annot "${ROOT}"/src/carrier_outcome_overview.py
+# [local] events and sample size per outcome: UKB, AoU, total
+# (tables/outcome_totals.tsv)
+run_mamba var_annot "${ROOT}"/src/outcome_totals.py
+
 # [snellius] after all final runs of MARVEL_RUNS (per variant + burden):
 # copy each <prefix>.results.tsv.gz to results/marvel/<prefix>_results.tsv.gz
 # and list them in marvel_results.tsv; then rerun MERGE and INTERMEDIATE
