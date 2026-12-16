@@ -675,7 +675,8 @@ def write_gene_lists(variants: pd.DataFrame) -> None:
     """
     rows = marvel_rows(variants)
     for gene, gene_rows in rows.groupby(VariantListColumns.GENE, sort=True):
-        path = Path(FileNames.VARIANT_LIST_TEMPLATE.format(gene=gene))
+        template = FileNames.VARIANT_LIST_TEMPLATE
+        path = template.with_name(template.name.format(gene=gene))
         path.parent.mkdir(parents=True, exist_ok=True)
         functions.write_table_atomic(gene_rows, path)
         log_info(f"Wrote {len(gene_rows)} rows to {path}")

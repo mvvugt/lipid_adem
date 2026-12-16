@@ -286,7 +286,8 @@ def load_old_lists(genes: list[str]) -> pd.DataFrame:
     """
     frames = []
     for gene in genes:
-        path = Path(FileNames.VARIANT_LIST_TEMPLATE.format(gene=gene))
+        template = FileNames.VARIANT_LIST_TEMPLATE
+        path = template.with_name(template.name.format(gene=gene))
         if not path.exists():
             log_warn(f"{gene}: no old variant list {path}")
             continue

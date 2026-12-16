@@ -178,7 +178,7 @@ def analyses() -> tuple[Analysis, ...]:
             subsets=Burden.SUBSETS,
             binary=binary,
             continuous=continuous,
-            variants=Path(mask_list.format(suffix="")),
+            variants=mask_list.with_name(mask_list.name.format(suffix="")),
             category_column=VariantListColumns.MASK,
             strata_ref=0,
             overall_subsets=("all_apoe",),
@@ -188,7 +188,9 @@ def analyses() -> tuple[Analysis, ...]:
             subsets=Burden.SUBSETS,
             binary=fb_binary,
             continuous=fb_continuous,
-            variants=Path(mask_list.format(suffix=Burden.FALLBACK_SUFFIX)),
+            variants=mask_list.with_name(
+                mask_list.name.format(suffix=Burden.FALLBACK_SUFFIX)
+            ),
             category_column=VariantListColumns.MASK,
             strata_ref=0,
             overall_subsets=("all_apoe",),

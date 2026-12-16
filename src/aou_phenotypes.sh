@@ -48,6 +48,12 @@ set_verbose_arg
 bh_source_constants "${FLAGS_repo}/src/project_constants.sh"
 REPO="${PROJECT_ROOT}"
 WB_DIR="${FLAGS_wb_dir}"
+# the repo's data directories, mirrored in WB_DIR and WORKING_DIR
+WB_RAW="${WB_DIR}${PATHS_DATA_RAW#"${PROJECT_ROOT}"}"
+WB_PROC="${WB_DIR}${PATHS_DATA_PROC#"${PROJECT_ROOT}"}"
+WORK_RAW="${WORKING_DIR}${PATHS_DATA_RAW#"${PROJECT_ROOT}"}"
+WORK_TEMP="${WORKING_DIR}${PATHS_DATA_TEMP#"${PROJECT_ROOT}"}"
+WORK_PROC="${WORKING_DIR}${PATHS_DATA_PROC#"${PROJECT_ROOT}"}"
 
 # Use the project root already given via -w/--wb_dir as RUN_LOG.md's home.
 export RUNLOG_ROOT="${WB_DIR}"
@@ -98,8 +104,8 @@ aou-samples -v
 # match existing AoU disease codes to proposed ones (--dry-run for estimate)
 log_info "matching codes"
 aou-concepts search                                                            \
-    --spec "${REPO}"/config/aou_concepts_spec.tsv                              \
-    --out-prefix "${WORKING_DIR}"/data/temp/aou_search
+    --spec "${FILENAMES_AOU_CONCEPTS_SPEC}"                                    \
+    --out-prefix "${WORK_TEMP}"/aou_search
 
 # TODO update with correct / more concise explanation
 # review draft (data/temp/aou_search_draft.tsv), noting in "include" column":
@@ -107,56 +113,56 @@ aou-concepts search                                                            \
 #   - "exclude" if people with only that code should not be included
 #   - remove rows that should not be excluded
 # reduce file to necessary columns and move to repo
-cut -f1-7 "${WORKING_DIR}"/data/temp/aou_search_draft.tsv > "${REPO}"/config/aou_phenotype_definitions.tsv
+cut -f1-7 "${WORK_TEMP}"/aou_search_draft.tsv > "${FILENAMES_AOU_PHENOTYPE_DEFINITIONS}"
 
 # check that file is correct input and extract the phenotypes
 aou-concepts check                                                             \
-    --definitions "${REPO}"/config/aou_phenotype_definitions.tsv               \
-    --out-prefix "${WORKING_DIR}"/data/raw/aou_pheno
+    --definitions "${FILENAMES_AOU_PHENOTYPE_DEFINITIONS}"                     \
+    --out-prefix "${WORK_RAW}"/aou_pheno
 
 aou-phenotype \
-    --definitions "${REPO}"/config/aou_phenotype_definitions.tsv               \
-    --out-prefix "${WORKING_DIR}"/data/raw/aou_pheno
+    --definitions "${FILENAMES_AOU_PHENOTYPE_DEFINITIONS}"                     \
+    --out-prefix "${WORK_RAW}"/aou_pheno
 
 # QC on resulting output
 python "${REPO}"/src/aou_measurements_qc.py                                    \
-    --measurements "${WORKING_DIR}"/data/raw/aou_pheno.measurements.tsv.gz     \
+    --measurements "${WORK_RAW}"/aou_pheno.measurements.tsv.gz                 \
     --out-prefix "${PATHS_DATA_RAW}"/aou_meas_qc                               \
-    --cleaned-out "${WORKING_DIR}"/data/processed/aou_measurements_clean.tsv.gz
+    --cleaned-out "${WORK_PROC}"/aou_measurements_clean.tsv.gz
 python "${REPO}"/src/aou_events.py                                             \
-    --conditions "${WORKING_DIR}"/data/raw/aou_pheno.conditions.tsv.gz         \
-    --persons "${WORKING_DIR}"/data/raw/aou_pheno.persons.tsv.gz               \
+    --conditions "${WORK_RAW}"/aou_pheno.conditions.tsv.gz                     \
+    --persons "${WORK_RAW}"/aou_pheno.persons.tsv.gz                           \
     --cdr-cutoff 2025-01-01                                                    \
     --out-prefix "${PATHS_DATA_TEMP}"/aou_events                               \
-    --events-out "${WORKING_DIR}"/data/processed/aou_events.tsv.gz
+    --events-out "${WORK_PROC}"/aou_events.tsv.gz
 
 # process measurements
 python "${REPO}"/src/aou_measurements_inspect.py                               \
-    --measurements "${WORKING_DIR}"/data/raw/aou_pheno.measurements.tsv.gz     \
+    --measurements "${WORK_RAW}"/aou_pheno.measurements.tsv.gz                 \
     --phenotype LDL_C APOA1 --out-prefix "${PATHS_DATA_TEMP}"/aou_meas_inspect
 
 # aggregate and separate selected variants
 VARIANTS="${FILENAMES_ANNOTATED_VARIANTS}"
-AOU_VARIANTS="${WB_DIR}/data/processed/lipid_varannot_aou_variants.tsv.gz"
+AOU_VARIANTS="${WB_PROC}/lipid_varannot_aou_variants.tsv.gz"
 python "${REPO}"/src/selected_variants.py --variants "${VARIANTS}"          \
     --selected "${FILENAMES_SELECTED_VARIANTS}"                                \
     -o "${AOU_VARIANTS}" --force
 
 # TODO move all constants to the top (or separate file?)
 CARRIER_NAME="lipid_varannot"
-CARRIERS_PREFIX="${WB_DIR}/data/raw"
+CARRIERS_PREFIX="${WB_RAW}"
 SAMPLES="${HOME}/workspace/workspace-bucket/genetics/aou_v9_wgs_samples.tsv.gz"
 "${REPO}"/src/run_overview.sh -i "${AOU_VARIANTS}" -a "${AOU_VARIANTS}"        \
     -c "${CARRIERS_PREFIX}/${CARRIER_NAME}"                                    \
-    -o "${WB_DIR}"/data/processed/aou_carriers                                 \
+    -o "${WB_PROC}"/aou_carriers                                               \
     -M "${PATHS_DATA_PROC}"/aou_carriers                                       \
     -n "${CARRIER_NAME}" -l label -m 'am,ptv' -S "${SAMPLES}" -q -k -v
 
 # outcome counts by carrier status. Population: EHR + WGS data available
-AOU_CARRIERS="${WB_DIR}/data/processed/aou_carriers/"\
+AOU_CARRIERS="${WB_PROC}/aou_carriers/"\
 "${CARRIER_NAME}.lipids.aggregate.tsv.gz"
 python "${REPO}"/src/aou_carrier_events.py                                     \
-    --events "${WB_DIR}"/data/processed/aou_events.tsv.gz                      \
+    --events "${WB_PROC}"/aou_events.tsv.gz                                    \
     --samples "${SAMPLES}"                                                     \
     --carriers "${AOU_CARRIERS}"                                               \
     --out-prefix "${PATHS_DATA_TEMP}"/aou_carrier_events --force

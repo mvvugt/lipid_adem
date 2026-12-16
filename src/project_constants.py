@@ -53,17 +53,14 @@ class Paths:
 # RESOURCES
 
 class Resources:
-    """Machine-specific inputs (absolute paths), on Snellius.
-
-    The clinvar step of annotate_variants.sh runs on the Mac: give it the
-    local databases with -d/-D.
-    """
+    """Machine-specific inputs (absolute paths), on Snellius."""
     _DATA: str = "/gpfs/work2/0/aus20644/data"
     _SNELLIUS: str = "/projects/0/aus20644/data/resources"
     VCV_DB: str = f"{_DATA}/resources/clinvar/clinvar_vcv_261031.db"
     RCV_DB: str = f"{_DATA}/resources/clinvar/clinvar_rcv_261031.db"
-    # VEP/LOFTEE-annotated UKB VCFs, chr{chrom}_merged_vep.vcf.gz
+    # VEP/LOFTEE-annotated UKB VCFs: directory and file name per chromosome
     VCF_DIR: str = f"{_DATA}/ukbiobank/genetics/b38/lof"
+    VCF_PATTERN: str = "chr{chrom}_merged_vep.vcf.gz"
     AM: str = f"{_SNELLIUS}/annotations/AlphaMissense_hg38.sorted.tsv.bgz"
     GOF: str = f"{_SNELLIUS}/annotations/gofcards_hg38.tsv.bgz"
     REFERENCE: str = (
@@ -73,6 +70,12 @@ class Resources:
     VEP_EXTRACT: str = (
         "/gpfs/home6/mvanvugt/software/var_annot/scripts/vep_extract.sh"
     )
+
+
+class Annotation:
+    """Settings of annotate_variants.sh."""
+    # sources in the var_annot config: clinvar plus any of vep, am, gof
+    SOURCES: tuple[str, ...] = ("clinvar", "vep", "am", "gof")
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1347,12 +1350,20 @@ class FileNames:
     # var_annot annotation (annotate_variants.sh): ClinVar export, VEP
     # consequences (UKB AF/AC, never committed), config and main output
     # (side files next to it)
-    ANNOT_CLINVAR: Path = Paths.DATA_RAW / "clinvar_varannot_export.tsv.gz"
+    ANNOT_CLINVAR: Path = Paths.DATA_RAW / "lipid_clinvar_variants.tsv.gz"
     ANNOT_VEP: Path = Paths.DATA_TEMP / "vep_varannot_gene_csq.tsv.gz"
     ANNOTATION_CONFIG: Path = Paths.HERE / "config" / "annotation.toml"
     ANNOTATED_VARIANTS: Path = (
         Paths.DATA_PROC / "lipid_varannot_variants.tsv.gz"
     )
+    # AoU concept search terms and reviewed definitions (aou_phenotypes.sh)
+    AOU_CONCEPTS_SPEC: Path = Paths.HERE / "config" / "aou_concepts_spec.tsv"
+    AOU_PHENOTYPE_DEFINITIONS: Path = (
+        Paths.HERE / "config" / "aou_phenotype_definitions.tsv"
+    )
+    # marvel extraction: config and full-sample VCFs (submit_two_source.sh)
+    MARVEL_EXTRACT_CONFIG: Path = Paths.HERE / "config" / "marvel_config.toml"
+    PLINK_GENE_VCFS: Path = Paths.DATA_RAW / "plink_gene_vcfs.txt"
     ICD_CODE_LIST: Path = Paths.DATA_RAW / "icd_codes.txt"
     EFO_UKB_MAPPING: Path = Paths.DATA_RAW / "efo_ukb_master_mapping.tsv"
     FINNGEN_MANIFEST: Path = Paths.DATA_RAW / "finngen_r13_manifest.tsv"
@@ -1373,8 +1384,8 @@ class FileNames:
     PTV_VARIANTS: Path = Paths.DATA_PROC / "ptv_variants.tsv.gz"
     # PTV + ClinVar P/LP + GoF variant list, all genes (combine_variants.py;
     # sites only, committed, normalised) and its per-gene marvel
-    # extraction lists (`str.format(gene=...)`; normalised and original
-    # forms, docs/rap_carrier_extraction.md)
+    # extraction lists (fill `.name` with `str.format(gene=...)`;
+    # normalised and original forms, docs/rap_carrier_extraction.md)
     LIPID_VARIANTS: Path = Paths.DATA_PROC / "lipid_variants.tsv"
     # GoF rows of the old per-gene lists (`GOF_VARIANT_SOURCE`; snapshot
     # before combine_variants.py overwrote them; sites only, committed)
@@ -1385,7 +1396,7 @@ class FileNames:
     # single GoF variants forced into the list and reported one by one
     # (`SELECTED_GOF_VARIANT_SOURCE`; sites and names only, committed)
     SELECTED_VARIANTS: Path = Paths.DATA_RAW / "selected_variants.tsv"
-    VARIANT_LIST_TEMPLATE: str = str(Paths.DATA_TEMP / "{gene}_variants.tsv")
+    VARIANT_LIST_TEMPLATE: Path = Paths.DATA_TEMP / "{gene}_variants.tsv"
     # curated gene x ClinVar condition -> `ClinVarDirection`
     CLINVAR_CONDITION_DIRECTION: Path = (
         Paths.DATA_RAW / "clinvar_condition_direction.tsv"
@@ -1434,7 +1445,7 @@ class FileNames:
     # burden masks as a long variant list for new marvel (one row per
     # site and mask, category `VariantListColumns.MASK`; `{suffix}` ""
     # or `Burden.FALLBACK_SUFFIX`; sites only, committed)
-    BURDEN_MASK_VARIANTS_TEMPLATE: str = str(
+    BURDEN_MASK_VARIANTS_TEMPLATE: Path = (
         Paths.DATA_PROC / "lipid_mask_variants{suffix}.tsv.gz"
     )
     # marvel exposure file of the apoe runs (apoe_exposure.py): ID column plus
@@ -1711,4 +1722,6 @@ class FigureStyle:
 # editing this file run, from the project root:
 # `bh_gen_constants.py src/project_constants.py`
 
-SHELL_EXPORT: tuple[type, ...] = (Paths, Resources, FileNames)
+SHELL_EXPORT: tuple[type, ...] = (
+    Paths, Resources, Annotation, FileNames,
+)

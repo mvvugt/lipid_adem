@@ -385,7 +385,7 @@ def write_mask_lists(
     matched: Path,
     prefer_studies: list[str] | None = None,
     exclude: Path | None = None,
-    template: str = FileNames.BURDEN_MASK_VARIANTS_TEMPLATE,
+    template: Path = FileNames.BURDEN_MASK_VARIANTS_TEMPLATE,
 ) -> None:
     """Write the main and `_fb` mask lists for new marvel.
 
@@ -403,7 +403,7 @@ def write_mask_lists(
     exclude : `Path` or `NoneType`, optional
         `read_exclude_sites` file: sites left out of every mask (e.g.
         indels that marvel matches as swapped to a different indel).
-    template : `str`, optional
+    template : `Path`, optional
         Output path with ``{suffix}`` (`FileNames.
         BURDEN_MASK_VARIANTS_TEMPLATE`).
 
@@ -435,7 +435,8 @@ def write_mask_lists(
         log_stage("fallback mask list" if fallback else "mask list")
         suffix = Burden.FALLBACK_SUFFIX if fallback else ""
         masks = mask_list(variants, sites, prefer, fallback)
-        _write_table_atomic(masks, Path(template.format(suffix=suffix)))
+        masks_path = template.with_name(template.name.format(suffix=suffix))
+        _write_table_atomic(masks, masks_path)
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -658,7 +659,7 @@ def mask_summary(
 def write_summary(
     runs: Path = FileNames.MARVEL_RUNS,
     run_dir: Path = Paths.MARVEL_RUN,
-    template: str = FileNames.BURDEN_MASK_VARIANTS_TEMPLATE,
+    template: Path = FileNames.BURDEN_MASK_VARIANTS_TEMPLATE,
     summary_path: Path = FileNames.BURDEN_EXPOSURE_SUMMARY,
     chunksize: int = Burden.SUMMARY_CHUNK_ROWS,
 ) -> None:
@@ -674,7 +675,7 @@ def write_summary(
         Run table, for the two prefixes (`summary_prefixes`).
     run_dir : `Path`, optional, default: `Paths.MARVEL_RUN`
         Directory with the ``<prefix>.<suffix>`` aggregate outputs.
-    template : `str`, optional
+    template : `Path`, optional
         Mask lists with ``{suffix}`` (`FileNames.
         BURDEN_MASK_VARIANTS_TEMPLATE`).
     summary_path : `Path`, optional
@@ -694,7 +695,7 @@ def write_summary(
     parts: list[pd.DataFrame] = []
     for suffix, prefix in summary_prefixes(runs).items():
         log_stage(f"summary {prefix}")
-        masks_path = Path(template.format(suffix=suffix))
+        masks_path = template.with_name(template.name.format(suffix=suffix))
         if not masks_path.exists():
             raise FileNotFoundError(
                 f"{masks_path} not found: run --mask-lists"

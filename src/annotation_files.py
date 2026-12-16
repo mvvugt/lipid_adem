@@ -9,7 +9,7 @@ Subcommands:
 - ``config``: write the var_annot config from `AnnotationSettings`:
   ClinVar, plus VEP (PTV), AM and GoF when given (these need
   ``--reference``). Paths inside the root are written relative to it.
-- ``selected``: append the hand-picked GoF sites
+- ``select``: append the hand-picked GoF sites
   (``data/raw/selected_variants.tsv``, source ``SelectedGoF``) to the
   var_annot output; rerunning replaces them (same bytes).
 
@@ -387,14 +387,14 @@ def _init_cmd_args() -> argparse.ArgumentParser:
     ):
         config.add_argument(f"--{name}", type=Path, default=None, help=what)
     selected = commands.add_parser(
-        "selected", help="Append the selected GoF sites to the output.")
+        "select", help="Append the selected sites to the output.")
     selected.add_argument("--root", type=Path, required=True,
                           help="Project root (default file locations).")
     selected.add_argument(
         "--variants", type=Path, default=None,
         help="var_annot output (default: FileNames.ANNOTATED_VARIANTS).")
     selected.add_argument(
-        "--selected", type=Path, default=None,
+        "--select", type=Path, default=None,
         help="Selected sites (default: FileNames.SELECTED_VARIANTS).")
     return parser
 
@@ -432,12 +432,12 @@ def main(argv: list[str] | None = None) -> int:
             print("\n".join(panel_genes(args.panel)))
         elif args.command == "gzip":
             gzip_file(args.src, args.dest)
-        elif args.command == "selected":
+        elif args.command == "select":
             variants = args.variants or under_root(
                 FileNames.ANNOTATED_VARIANTS, args.root)
-            n_rows = add_selected(variants, args.selected or under_root(
+            n_rows = add_selected(variants, args.select or under_root(
                 FileNames.SELECTED_VARIANTS, args.root))
-            log_info(f"selected: {n_rows} rows appended to {variants}")
+            log_info(f"select: {n_rows} rows appended to {variants}")
         else:
             _write_config(args)
     except (InputError, ConfigError, FileNotFoundError) as exc:

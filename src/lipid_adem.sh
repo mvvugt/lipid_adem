@@ -1,8 +1,23 @@
 #!/usr/bin/env bash
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+# TODO update script to be runnable, include steps in USAGE and remove comment
+# REFERENCE OUTLINE ONLY -- do not run end-to-end.
+USAGE=$(cat <<EOF
+====== mr_arrhythmia ======
+
+Run the pipeline to associate genetic status of lipid-lowering drug target genes
+with neurodegenerative outcomes.
+
+USAGE: $(basename "$0") -r ROOT
+
+EOF
+)
+
+
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # SETUP
-#
-# REFERENCE OUTLINE ONLY -- do not run end-to-end.
 
 # constants next to this script (project_constants.sh): sets PROJECT_ROOT
 # shellcheck disable=SC1091  # on PATH, resolved at runtime
@@ -113,6 +128,7 @@ submit_marvel_runs() {
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # PHENOTYPES
 # TODO add the commands that build the phenotype files here
+# TODO move this to a UKB-specific file
 
 # Files read (2026-10-26):
 # - data/processed/lipids_full_pheno.tsv.gz: FileNames.UKB_PHENO
@@ -162,48 +178,11 @@ submit_marvel_runs() {
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # VARIANT ANNOTATION
 
-
-# var_annot from the gene list only: ClinVar P/LP (RCV, no condition filter;
-# overall VUS/B/LB dropped), PTV (canonical, LOFTEE HC), AM likely_pathogenic,
-# GoFCards.
-
-#
-# [snellius] query ClinVar for the genes, VEP extract (SLURM job, waits) and
-# annotation, all sources, 3 CETP GoF sites (data/raw/selected_variants.tsv);
-# other inputs: defaults of project_constants (FileNames, Resources)
+# [snellius] annotate variants for full project
 "${ROOT}"/src/annotate_variants.sh                                             \
-    -s clinvar,vep,annotate,selected                                           \
+    -s annotate                                                                \
     -r "${ROOT}"                                                               \
-    -c "${PATHS_DATA_RAW}"/lipid_clinvar_variants.tsv.gz                       \
-    --env var_annot --clinvar_env var_annot -v
-
-# Previous annotation (data/processed/lipid_annotated_variants.tsv.gz), kept
-# for the comparison in docs/carrier_counts_rerun.md:
-# [snellius] VEP/LOFTEE consequences per gene, region read from the
-# indexed per-chromosome VEP VCFs (-p pattern with {chrom})
-sbatch "${ROOT}"/src/vep_extract.sh -r "${ROOT}" -o "${PATHS_DATA_TEMP}"      \
-    -d "${RESOURCES_VCF_DIR}" -g "${FILENAMES_GENE_LIST}"                      \
-    -p "chr{chrom}_merged_vep.vcf.gz" -v
-
-# [snellius] LOFTEE HC PTVs on the canonical transcript
-run_mamba biomed-api "${ROOT}"/src/annotate_ptv.py
-
-# [local] query ClinVar for all variants in the curated genes
-mapfile -t genes < <(cut -f1 "${FILENAMES_GENE_LIST}")
-runlog run --id clinvar_filter --order 40 --root "${ROOT}" --                  \
-    mamba run --no-capture-output -n clinvar-build                             \
-    clinvar-filter                                                             \
-    "${HOME}/Documents/work.nosync/data/clinvar/clinvar_vcv.db"                \
-    --rcv-db "${HOME}/Documents/work.nosync/data/clinvar/clinvar_rcv.db"       \
-    -g "${genes[@]}"                                                           \
-    -o "${FILENAMES_CLINVAR_VARIANTS}"                                         \
-    -vvv
-
-# [snellius] annotate clinvar variants
-run_mamba biomed-api "${ROOT}"/src/annotate_clinvar.py
-
-# [snellius] combine PTV + ClinVar + GoF normalised against GRCh38
-run_mamba biomed-api "${ROOT}"/src/combine_variants.py
+    --env var_annot -v
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -211,10 +190,10 @@ run_mamba biomed-api "${ROOT}"/src/combine_variants.py
 
 ### All of Us
 
-# [workbench] carriers, aggregate (all sources + every combination) and
-# overviews: see the CARRIERS section of src/aou_phenotypes.sh
-# (src/run_overview.sh). Raw files stay in the workspace mirror, masked
-# overviews go to the repo (data/processed/aou_carriers/).
+# [workbench] extract carriers and make overview
+# TODO separate carrier and phenotype stuff
+"${ROOT}"/src/aou_phenotypes.sh
+
 
 ### UK Biobank
 
@@ -222,15 +201,15 @@ run_mamba biomed-api "${ROOT}"/src/combine_variants.py
 
 # list full-sample vcf-files for some genes; exclude one of the chr1 genes
 realpath "${ROOT}"/../cetp_marvel/data/temp/*plink*vcf.gz |
-    grep -v PCSK9 > "${ROOT}"/data/raw/plink_gene_vcfs.txt
+    grep -v PCSK9 > "${FILENAMES_PLINK_GENE_VCFS}"
 
 # [snellius] collapse the two forms per variant (no merge on conflict) into
 # data/temp/<GENE>_variant_extraction.tsv.gz
 # TODO if individual data/temp/<GENE>_variants.tsv doe not exist, but data/processed/lipid_variants does, create the individual files anytime the individual ones are needed (not in marvel itself of course, but before marvel submission e.g.)
 "${ROOT}"/src/submit_two_source.sh                                             \
-    -c "${ROOT}"/config/marvel_config.toml                                     \
-    -p "${ROOT}"/data/raw/plink_gene_vcfs.txt                                  \
-    -P "${RESOURCES_VCF_DIR}"'/chr{chrom}_merged_vep.vcf.gz'                   \
+    -c "${FILENAMES_MARVEL_EXTRACT_CONFIG}"                                    \
+    -p "${FILENAMES_PLINK_GENE_VCFS}"                                          \
+    -P "${RESOURCES_VCF_DIR}/${RESOURCES_VCF_PATTERN}"                         \
     -R "${RESOURCES_REFERENCE}"                                                \
     -o "${MARVEL_RUN}" -a "${SLURM_ARRAY}" -e "${MARVEL_ENV}"                 \
     -m '2023 BCFtools/1.18-GCC-12.3.0'
@@ -246,7 +225,7 @@ run_mamba biomed-api "${ROOT}"/src/create_config.py
 # APOE DIPLOTYPE
 # Each diplotype vs all others; all samples and EUR (overall).
 
-# [snellius] exposure file with binary carrier column per diplotype
+# [snellius] create exposure file with binary carrier column per diplotype
 run_mamba biomed-api "${ROOT}"/src/apoe_exposure.py
 
 # [snellius] marvelous associate per subset (input.exposures)
@@ -263,7 +242,7 @@ run_mamba plot-misc "${ROOT}"/src/apoe_genotype_forest.py
 run_mamba biomed-api "${ROOT}"/src/gwas_cat_prep.py
 
 # [snellius] download sumstats of GWAS catalog for the gene regions
-TASKS="${ROOT}"/data/temp/tasks.tsv
+TASKS="${FILENAMES_TASKS_FILE}"
 STEP=10
 N_TASKS=$(( ($(wc -l < "${TASKS}") - 1 + STEP - 1) / STEP ))
 TASK_LOGS="${PATHS_FILTER_TASK_LOGS}"
