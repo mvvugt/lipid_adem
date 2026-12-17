@@ -130,7 +130,7 @@ The same two variants, per variant:
 
 | Finding | Estimate | Reliability |
 |---|---|---|
-| CETP common GoF site rs1800777 (R451Q), oriented to lower function | Alzheimer's 1.07 (1.02; 1.12), p = 0.005; all-cause 1.07; frontotemporal 0.63; HDL +0.11; ASCVD 0.96 | Low. A single common variant (pleiotropy and LD can't be separated). Driven by one Thomassen stratum (GCST90861029: 1.13); UKB gives 1.02. Opposite in direction to the UKB rare-variant burden. Doesn't pass multiple testing |
+| CETP common GoF site rs1800777 (R468Q, older name R451Q), oriented to lower function; EUR, updated 2026-12-17 | Alzheimer's 1.06 (1.03; 1.09), p = 1.9e-4; all-cause 1.05 (1.02; 1.09), p = 4.7e-4; frontotemporal 0.65 (0.48; 0.89), p = 0.008; HDL +0.10 mmol/L; ASCVD 0.95 (0.92; 0.97), p = 2.2e-5 | Low. A single common variant (pleiotropy and LD can't be separated). Alzheimer's: strongest in one Thomassen stratum (GCST90861029: 1.13); without it 1.04 (1.01; 1.08), p = 0.009. UKB is not pooled for Alzheimer's (overlaps Thomassen); UKB all-cause gives 1.04 (0.96; 1.12). Opposite in direction to the UKB rare-variant burden. Alzheimer's and all-cause pass Bonferroni for 15 tests (3 variants x 5 outcomes), frontotemporal doesn't |
 | Frontotemporal dementia: HMGCR 22, NPC1L1 5.2 | p = 0.002 and 0.02 | Noise: ~1 case among carriers |
 | APOE strata (LoF) | Signs flip between strata | Stale file (26 Oct 08:32); not interpreted |
 | Thomassen | – | Contributes no rare variants: the `_fb` masks equal the full masks |
