@@ -1474,7 +1474,8 @@ def meta_analysis(
         pooled. ``MULTI`` pools every row, whatever its ancestry (after
         the study/outcome filters, relabelled ``MULTI``); a study with a
         pooled and per-ancestry results is counted once, pooled first
-        (`study_overlap.keep_one_form`).
+        (`study_overlap.keep_one_form`); of a paper's traits
+        the broadest is kept (`study_overlap.keep_one_trait`).
     studies : `list[str]` or `None`, optional, default: `None`
         Study accessions to keep; `None` keeps all.
     outcomes : `list[str]` or `None`, optional, default: `None`
@@ -1988,6 +1989,7 @@ def _analyse_and_write(
     log_info(f"{n_before - len(rows)} duplicate rows removed")
     log_stage("count_studies_once")
     rows = study_overlap.keep_one_form(rows, keys, ancestry)
+    rows = study_overlap.keep_one_trait(rows, keys)
     study_overlap.warn_shared_cohorts(rows)
     rows, copies = drop_copies(rows, keys)
     log_info(f"{len(copies)} estimates removed as copies of another study")

@@ -5,7 +5,9 @@ One study can report a trait several times: pooled over ancestries and per
 ancestry (own runs: `marvel_ukb_MULTI_*` and `marvel_ukb_EUR_*`; GWAS
 Catalog: one paper with several accessions). These accessions form one
 study family, of which `keep_one_form` keeps one form per variant (or
-gene) and outcome.
+gene) and outcome. One paper can also report nested traits in the same
+people (e.g. stroke and cerebral infarction): `keep_one_trait` keeps the
+broadest per variant and outcome.
 """
 
 
@@ -14,6 +16,7 @@ gene) and outcome.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -36,6 +39,12 @@ _STUDY: str = HarmonisedColumns.STUDY_ACCESSION
 _POOLED: str = "pooled"
 # `source_db` and cohort key of FinnGen
 _FINNGEN: str = "finngen"
+# working columns, not written: the paper (or else the family) of a study
+# and the cases of its trait, see `load_catalog_studies`
+_PAPER: str = "study_paper"
+_TRAIT_CASES: str = "study_trait_cases"
+# between sample groups: "1,200 cases, 3,400 controls"
+_SAMPLE_GROUP_SPLIT: re.Pattern[str] = re.compile(r"[,;]\s+")
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -54,8 +63,10 @@ def load_catalog_studies(
     studies : `pd.DataFrame`
         Indexed by study accession: `STUDY_FAMILY` (``<pubmed_id>:<trait>``,
         or the accession without either), `STUDY_FORM` (``pooled`` when
-        the sample has more than one ancestry, else its `Ancestry` code)
-        and `STUDY_COHORTS` (free text).
+        the sample has more than one ancestry, else its `Ancestry` code),
+        `STUDY_COHORTS` (free text), the paper (PubMed ID, or else the
+        family) and the cases of the trait in its largest included
+        accession, so a paper's traits rank the same for every variant.
 
     Raises
     ------
@@ -64,6 +75,8 @@ def load_catalog_studies(
     """
     functions.require_file(path, hint="run gwas_cat_prep.py first")
     log = pd.read_csv(path, sep="\t", dtype=str).fillna("")
+    # included for any outcome: a study can be over the cap for another
+    used = set(log.loc[log[ColumnNames.STATUS].eq("included"), _STUDY])
     log = log.drop_duplicates(_STUDY).set_index(_STUDY)
     family = [
         ":".join(part for part in functions._cap_slot(record) if part)
@@ -92,6 +105,11 @@ def load_catalog_studies(
         )
     )
     group = log[ColumnNames.ANCESTRY_GROUP]
+    pubmed_ids = log[StudyColumns.PUBMED_ID].str.strip()
+    # excluded accessions (e.g. meta-analysed with UKB) would make a
+    # nested trait look the broadest
+    cases = log[StudyColumns.SAMPLE_SIZE].map(_n_cases)
+    cases = cases.where(log.index.isin(used), 0)
     return pd.DataFrame(
         {
             MetaColumns.STUDY_FAMILY: family,
@@ -99,6 +117,8 @@ def load_catalog_studies(
                 group.eq(Ancestry.MULTI) | n_codes.gt(1), _POOLED
             ),
             MetaColumns.STUDY_COHORTS: log[StudyColumns.COHORT],
+            _PAPER: pubmed_ids.mask(pubmed_ids.eq(""), family),
+            _TRAIT_CASES: cases.groupby(family).transform("max"),
         },
         index=log.index,
     )
@@ -122,11 +142,12 @@ def add_study_family(rows: pd.DataFrame) -> pd.DataFrame:
     -------
     labelled : `pd.DataFrame`
         `rows` plus `STUDY_FAMILY`, `STUDY_FORM` (``pooled`` or an
-        `Ancestry` code) and `STUDY_COHORTS` (``""`` when unknown).
+        `Ancestry` code), `STUDY_COHORTS` (``""`` when unknown) and the
+        paper and trait cases used by `keep_one_trait`.
     """
     columns = [
         MetaColumns.STUDY_FAMILY, MetaColumns.STUDY_FORM,
-        MetaColumns.STUDY_COHORTS,
+        MetaColumns.STUDY_COHORTS, _PAPER, _TRAIT_CASES,
     ]
     source_db = HarmonisedColumns.SOURCE_DB
     studies = rows.dropna(subset=[_STUDY]).drop_duplicates(_STUDY)
@@ -137,7 +158,7 @@ def add_study_family(rows: pd.DataFrame) -> pd.DataFrame:
         else [""] * len(studies)
     )
     catalog: pd.DataFrame | None = None
-    labels: dict[str, tuple[str, str, str]] = {}
+    labels: dict[str, tuple[str, str, str, str, int]] = {}
     unknown: list[str] = []
     for study, group, code, source in zip(
         studies[_STUDY],
@@ -148,19 +169,20 @@ def add_study_family(rows: pd.DataFrame) -> pd.DataFrame:
         form = _POOLED if code == Ancestry.MULTI else code
         if study.startswith(Marvel.SOURCE_DB_PREFIX):
             family = group.replace(f"_{code}_", "_", 1)
-            labels[study] = (family, form, study.split("_")[1])
+            cohort = study.split("_")[1]
+            labels[study] = (family, form, cohort, family, 0)
         elif source == _FINNGEN:
-            labels[study] = (group, form, _FINNGEN)
+            labels[study] = (group, form, _FINNGEN, group, 0)
         elif group != study:
             # curated in apoe_strata.tsv
-            labels[study] = (group, form, "")
+            labels[study] = (group, form, "", group, 0)
         else:
             if catalog is None:
                 catalog = load_catalog_studies()
             if study in catalog.index:
                 labels[study] = tuple(catalog.loc[study, columns])
             else:
-                labels[study] = (study, form, "")
+                labels[study] = (study, form, "", study, 0)
                 unknown.append(study)
     if unknown:
         log_warn(
@@ -228,6 +250,49 @@ def keep_one_form(
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+def keep_one_trait(rows: pd.DataFrame, unit: list[str]) -> pd.DataFrame:
+    """Keep the broadest trait of each paper per unit.
+
+    A paper's traits are measured in the same people and often nested. The
+    trait with the most cases is kept, with all its ancestries and APOE
+    strata; ties go to the trait with the smallest SE.
+
+    Parameters
+    ----------
+    rows : `pd.DataFrame`
+        From `keep_one_form`.
+    unit : `list[str]`
+        Columns of what is pooled, e.g. `MetaColumns.KEYS`.
+
+    Returns
+    -------
+    kept : `pd.DataFrame`
+        In the original row order; the dropped studies are logged.
+    """
+    family = MetaColumns.STUDY_FAMILY
+    known = rows.loc[rows[_STUDY].notna()]
+    if known.empty:
+        return rows
+    broadest = (
+        known.sort_values(
+            [_TRAIT_CASES, MetaColumns.SE_USED, _STUDY],
+            ascending=[False, True, True],
+            kind="stable",
+        )
+        .groupby([*unit, _PAPER], dropna=False)[family]
+        .transform("first")
+    )
+    dropped = known.loc[known[family] != broadest.reindex(known.index)]
+    counts = dropped.groupby([_PAPER, family, _STUDY]).size()
+    for (paper, trait, study), n in counts.items():
+        log_info(
+            f"{study} ({trait}): {n} estimates left out, paper {paper} "
+            "already counted with a broader trait"
+        )
+    return rows.drop(index=dropped.index)
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def warn_shared_cohorts(rows: pd.DataFrame) -> None:
     """Warn per outcome about cohorts in more than one pooled study.
 
@@ -237,7 +302,7 @@ def warn_shared_cohorts(rows: pd.DataFrame) -> None:
     Parameters
     ----------
     rows : `pd.DataFrame`
-        From `keep_one_form`.
+        From `keep_one_trait`.
 
     Returns
     -------
@@ -260,6 +325,27 @@ def warn_shared_cohorts(rows: pd.DataFrame) -> None:
         log_warn(
             f"{name_outcome}: samples may overlap, shared cohorts {names}"
         )
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+def _n_cases(sample_size: str) -> int:
+    """Count the cases in a `sample_size` cell.
+
+    Parameters
+    ----------
+    sample_size : `str`
+        E.g. ``"1,200 EUR cases, 80 AFR cases, 3,400 EUR controls"``.
+
+    Returns
+    -------
+    n_cases : `int`
+        E.g. 1280; 0 without cases (quantitative trait or blank).
+    """
+    return sum(
+        functions.parse_total_sample_size(part) or 0
+        for part in _SAMPLE_GROUP_SPLIT.split(sample_size)
+        if "cases" in part
+    )
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
