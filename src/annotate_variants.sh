@@ -5,14 +5,17 @@
 USAGE=$(cat <<EOF
 ====== annotate_variants ======
 Annotate variants in lipid-lowering drug target genes using ClinVar P/LP, VEP,
-AlphaMissense, and GoFCards, normalising with a reference FASTA). Steps (-s):
+AlphaMissense, and GoFCards, normalising with a reference FASTA. Steps (-s):
+  clinvar   query the clinvar-build databases for the genes -> CLINVAR
+  vep       [snellius] run vep_extract.sh with sbatch --wait -> VEP
   annotate  [snellius] write config/annotation.toml and run var-annot
   select    append data/raw/selected_variants.tsv (SelectedGoF) to the
             output; run it after every annotate (-s annotate,select)
 clinvar and vep are skipped when their output exists, unless -f.
 Default paths come from src/project_constants.py (via project_constants.sh).
 
-USAGE: $(basename "$0") -s annotate -r ROOT [-f] [-E ENV] [-t TMP] [-v]
+USAGE: $(basename "$0") [-s clinvar,vep,annotate,select] [-r ROOT] [-f]
+       [-E ENV] [-t TMP] [-v]
 EOF
 )
 
@@ -24,7 +27,7 @@ EOF
 . shflags
 # empty path defaults: filled from the project constants after parsing
 # comma-separated: the Mac's BSD getopt fails on values with spaces
-DEFINE_string 'steps' 'annotate' 'Steps: annotate,select' 's'
+DEFINE_string 'steps' 'annotate' 'Steps: clinvar,vep,annotate,select' 's'
 DEFINE_string 'root' '' 'Project root (default: repo of this script)' 'r'
 DEFINE_boolean 'force' false 'Redo clinvar/vep if their output exists' 'f'
 DEFINE_string 'env' 'var_annot' 'mamba env with var_annot and clinvar-build' 'E'
@@ -32,8 +35,6 @@ DEFINE_string 'env' 'var_annot' 'mamba env with var_annot and clinvar-build' 'E'
 DEFINE_string 'tmp_dir' '' 'Base of the working dir (default: $TMPDIR)' 't'
 # shellcheck disable=SC2034  # read by bh_init.sh
 DEFINE_boolean 'verbose' false 'Print more output' 'v'
-
-# TODO check that removed flags did not break the script
 
 # shellcheck disable=SC2034  # read by shflags
 FLAGS_HELP="${USAGE}"
@@ -111,10 +112,10 @@ run_step() {
 # only known steps and sources
 for step in "${STEPS[@]}"; do
     case "${step}" in
-        annotate|select) ;;
+        clinvar|vep|annotate|select) ;;
         *)
             log_error \
-                "unknown step '${step}' (annotate or select)"
+                "unknown step '${step}' (clinvar, vep, annotate, select)"
             exit 1
             ;;
     esac
@@ -136,23 +137,24 @@ readonly REFERENCE="${RESOURCES_REFERENCE}"
 check_file_readable "${GENES}"
 
 # decide once which steps run (0 = run, shflags convention)
-DO_ANNOTATE=1; DO_SELECT=1
+DO_CLINVAR=1; DO_VEP=1; DO_ANNOTATE=1; DO_SELECT=1
+if run_step clinvar "${CLINVAR}"; then DO_CLINVAR=0; fi
+if run_step vep "${VEP}"; then DO_VEP=0; fi
 if run_step annotate; then DO_ANNOTATE=0; fi
 if run_step select; then DO_SELECT=0; fi
 
-# check required files are present etc
+# check the input of every step that runs, before any step starts
+if (( DO_CLINVAR == 0 )); then
+    check_file_readable "${VCV_DB}"
+    check_file_readable "${RCV_DB}"
+fi
+if (( DO_VEP == 0 )); then
+    check_dir_readable "${VCF_DIR}"
+    check_file_readable "${VEP_EXTRACT}"
+fi
 # annotate reads every selected source (unless made by an earlier step)
 if (( DO_ANNOTATE == 0 )); then
-    if (( DO_CLINVAR != 0 )); then
-        check_file_readable "${CLINVAR}"
-    else
-        check_file_readable "${VCV_DB}"
-        check_file_readable "${RCV_DB}"
-    fi
-    if (( DO_VEP == 0 )); then
-        check_dir_readable "${VCF_DIR}"
-        check_file_readable "${VEP_EXTRACT}"
-    fi
+    if (( DO_CLINVAR != 0 )); then check_file_readable "${CLINVAR}"; fi
     if has "${SOURCES[*]}" vep && (( DO_VEP != 0 )); then
         check_file_readable "${VEP}"
     fi
@@ -177,7 +179,7 @@ if (( DO_CLINVAR == 0 )); then
     # gene list -> clinvar-filter -> gzipped export (moved in place)
     mapfile -t genes < <(in_env python3 "${HELPER}" genes --panel "${GENES}")
     log_info "clinvar: querying ${#genes[@]} genes"
-    mamba run --no-capture-output -n "${FLAGS_env}" clinvar-filter             \
+    in_env clinvar-filter                                                      \
         "${VCV_DB}" --rcv-db "${RCV_DB}" -g "${genes[@]}"                      \
         -o "${WORKING_DIR}/clinvar.tsv" -vvv
     in_env python3 "${HELPER}" gzip --src "${WORKING_DIR}/clinvar.tsv"         \

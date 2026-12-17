@@ -178,9 +178,10 @@ submit_marvel_runs() {
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # VARIANT ANNOTATION
 
-# [snellius] annotate variants for full project
+# [snellius] annotate variants for full project; clinvar and vep are skipped
+# when their output exists (-f to redo), select adds the SelectedGoF sites
 "${ROOT}"/src/annotate_variants.sh                                             \
-    -s annotate                                                                \
+    -s clinvar,vep,annotate,select                                             \
     -r "${ROOT}"                                                               \
     --env var_annot -v
 
@@ -228,11 +229,8 @@ RUNLOG_LOG_FILE="${PATHS_LOGS}"/annotation_log.md                              \
     mamba run -n var_annot                                                     \
     "${ROOT}"/src/gnomad_frequencies.py                                        \
     --variants "${FILENAMES_ANNOTATED_VARIANTS}"                               \
-    --output "${PATHS_PROC_DATA}"/lipid_gnomad_frequencies.tsv.gz              \
+    --output "${PATHS_DATA_PROC}"/lipid_gnomad_frequencies.tsv.gz              \
     --retries 10
-
-# UKB genotype prep (ukb_geno_prep.sh)
-"$ROOT"/src/annotate_extract_variants.sh
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
