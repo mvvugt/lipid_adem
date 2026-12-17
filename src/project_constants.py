@@ -14,34 +14,34 @@ from pathlib import Path
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # PATHS
 
-class Paths:
+class Dir:
     """Project paths, anchored to this file's location in the repo."""
     ## main repo paths
     HERE: Path = Path(__file__).resolve().parent.parent
-    DATA_RAW: Path = HERE / "data" / "raw"
-    DATA_TEMP: Path = HERE / "data" / "temp"
-    DATA_PROC: Path = HERE / "data" / "processed"
+    RAW: Path = HERE / "data" / "raw"
+    TEMP: Path = HERE / "data" / "temp"
+    PROC: Path = HERE / "data" / "processed"
     LOGS: Path = HERE / "logs"
     OUTPUT: Path = HERE / "results" / "output"
     FIGURES: Path = HERE / "results" / "figures"
     # committed overview tables (carrier counts)
     TABLES: Path = HERE / "tables"
     # subdir of figure `--out-dir` for figures not in `FigureNames.MAIN_FIGURES`
-    FIGURES_SENSITIVITY: str = "sensitivity"
+    SENSITIVITY: str = "sensitivity"
     # marvel result stores: old per-gene, new per run
     MARVEL_STORE: Path = HERE / "results" / "marvel"
     ## gwas pipeline paths
-    GWAS_FILTERED: Path = DATA_TEMP / "gwas_filtered"
+    GWAS_FILTERED: Path = TEMP / "gwas_filtered"
     # gzipped JSON per Ensembl overlap window / rsid lookup
-    ENSEMBL_CACHE: Path = DATA_TEMP / "ensembl_cache"
+    ENSEMBL_CACHE: Path = TEMP / "ensembl_cache"
     # must match `log_dir` in config/filter_task.cnf
-    FILTER_TASK_LOGS: Path = HERE / "src" / "logs" / "filter_task_logs"
+    FILTER_LOGS: Path = HERE / "src" / "logs" / "filter_task_logs"
     # SLURM job logs of the bash scripts
     SRC_LOGS: Path = HERE / "src" / "logs"
     # MARVELous chunks, burden, per-variant extract/associate outputs
-    MARVEL_RUN: Path = DATA_TEMP / "marvel"
+    MARVEL_RUN: Path = TEMP / "marvel"
     # APOE diplotype associate outputs (`marvel_runs.tsv` stage associate)
-    MARVEL_APOE_RUN: Path = DATA_TEMP / "marvel_apoe"
+    APOE_RUN: Path = TEMP / "marvel_apoe"
     # new marvel TOMLs, one per analysis x subset (create_config.py)
     MARVEL_CONFIG: Path = HERE / "config" / "marvel"
     ## archived result directories
@@ -52,7 +52,7 @@ class Paths:
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # RESOURCES
 
-class Resources:
+class Res:
     """Machine-specific inputs (absolute paths), on Snellius."""
     _DATA: str = "/gpfs/work2/0/aus20644/data"
     _SNELLIUS: str = "/projects/0/aus20644/data/resources"
@@ -106,7 +106,7 @@ class Const:
     # missing-value string in written tables
     NA: str = "NA"
     # bp added to both sides of a gene's coordinates
-    GENE_FLANK_BP: int = 10_000
+    GENE_FLANK: int = 10_000
     # continuous outcomes (linear effects, not log-OR)
     LIPID_OUTCOMES: tuple[str, ...] = ("ldl_c", "apob", "hdl_c", "apoa", "tg")
     # genes dropped from meta-analysis and figures (APOE: tables pre-2026-10-08)
@@ -114,7 +114,7 @@ class Const:
 
 
 class Ukb:
-    """UK Biobank phenotype file (`FileNames.UKB_PHENO`) settings."""
+    """UK Biobank phenotype file (`File.UKB_PHENO`) settings."""
     ID_COL: str = "f.eid"
     # genetic ancestry column and the values making up the EUR subset
     POP_COL: str = "population"
@@ -247,13 +247,13 @@ class VariantSource:
     GENE_BURDEN: str = "gene-burden"
     # GoF variants, flipped in meta-analysis so the a1 effect is reported
     GOF: str = "GoF"
-    # single GoF variants reported one by one (`FileNames.SELECTED_VARIANTS`)
+    # single GoF variants reported one by one (`File.SELECTED_VARIANTS`)
     SELECTED_GOF: str = "SelectedGoF"
-    # ClinVar P/LP (`FileNames.PLP_VARIANTS`)
+    # ClinVar P/LP (`File.PLP_VARIANTS`)
     CLINVAR: str = "ClinVar"
-    # VEP/LOFTEE PTVs (`FileNames.PTV_VARIANTS`)
+    # VEP/LOFTEE PTVs (`File.PTV_VARIANTS`)
     PTV: str = "PTV"
-    # AlphaMissense missense (`FileNames.AM_VARIANTS`)
+    # AlphaMissense missense (`File.AM_VARIANTS`)
     AM: str = "AM"
     LOFTEE_KEEP: str = "HC"
     VEP_CANONICAL: str = "YES"
@@ -446,16 +446,16 @@ class CarrierOutcome:
     CHUNK_ROWS: int = 5_000_000
     # AoU WGS samples the aou-aggregate carriers are counted in: rows of
     # aou_v9_wgs_samples.tsv.gz, counted on the Workbench 2026-12-15.
-    # TODO: read FileNames.AOU_CARRIER_EVENTS_SAMPLES instead once the
+    # TODO: read File.AOU_SAMPLES instead once the
     # next aou_carrier_events.py run is copied here
     AOU_WGS_N_SAMPLES: int = 535_662
 
 
 class Apoe:
     """APOE genotype settings."""
-    # genotype column of `FileNames.UKB_PHENO`
+    # genotype column of `File.UKB_PHENO`
     UKB_COL: str = "genotype"
-    # prefix of the carrier columns of `FileNames.APOE_EXPOSURE`
+    # prefix of the carrier columns of `File.APOE_EXPOSURE`
     DIPLOTYPE_PREFIX: str = "APOE_"
     # `UKB_COL` values meaning "no genotype", excluded
     MISSING_VALUES: tuple[str, ...] = ("Unknown",)
@@ -473,7 +473,7 @@ class Apoe:
 
 
 class ApoeStratum:
-    """Values of `apoe_stratum` (`FileNames.APOE_STRATA`, marvel table).
+    """Values of `apoe_stratum` (`File.APOE_STRATA`, marvel table).
 
     The strata follow Thomassen et al. 2026; e42 carriers are in none.
     """
@@ -561,7 +561,7 @@ class ColumnNames:
 
 
 class GeneColumns:
-    """Columns of the gene list and gene regions (`FileNames.GENE_LIST`)."""
+    """Columns of the gene list and gene regions (`File.GENE_LIST`)."""
     GENE_CHR: str = "chr"
     ENSEMBL_ID: str = "ensemblid"
     UNIPROT: str = "uniprot"
@@ -603,7 +603,7 @@ class StudyColumns:
     EFFECT_STATISTIC: str = "effect_statistic"
     ANALYSIS_SOFTWARE: str = "analysis_software"
     EFFECT_SCALE_META: str = "effect_scale_meta"
-    # `FileNames.STUDY_EFFECT_SCALE` evidence (`functions.infer_effect_scales`)
+    # `File.EFFECT_SCALE` evidence (`functions.infer_effect_scales`)
     EFFECT_SCALE_METHOD: str = "effect_scale_method"
     R_MEDIAN: str = "r_median"
     EFFECT_SCALE_INFERRED: str = "effect_scale_inferred"
@@ -855,7 +855,7 @@ class VariantListColumns:
     MARVEL_ID: str = "ID"
     # ClinVar P/LP rows only: a `ClinVarDirection` value (NA otherwise)
     CLINVAR_DIRECTION: str = "clinvar_direction"
-    # `FileNames.SELECTED_VARIANTS` only: figure label (rsID / protein
+    # `File.SELECTED_VARIANTS` only: figure label (rsID / protein
     # change); not carried into the combined list
     NAME: str = "name"
     # added to the matched output, after the merged-associations columns
@@ -876,9 +876,9 @@ class VariantListColumns:
 
 
 class VepCsqColumns:
-    """Columns of `FileNames.VEP_CSQ` (header written by vep_extract.sh;
+    """Columns of `File.VEP_CSQ` (header written by vep_extract.sh;
     the CSQ ones are the VEP/LOFTEE field names) and the extra columns of
-    `FileNames.PTV_VARIANTS`.
+    `File.PTV_VARIANTS`.
     """
     CHROM: str = "chr"
     POS: str = "pos"
@@ -1013,7 +1013,7 @@ class MetaColumns:
     # burden: distinct variants pooled and their sites (";"-joined)
     N_VARIANTS: str = "n_variants"
     VARIANTS: str = "variants"
-    # per row, from `FileNames.APOE_STRATA`: an `ApoeStratum` value and
+    # per row, from `File.APOE_STRATA`: an `ApoeStratum` value and
     # the group of studies (strata + unstratified run) it belongs to
     APOE_STRATUM: str = "apoe_stratum"
     STUDY_GROUP: str = "study_group"
@@ -1098,7 +1098,7 @@ class MarvelColumns:
     )
 
 class ConditionDirectionColumns:
-    """Columns of `FileNames.CLINVAR_CONDITION_DIRECTION`."""
+    """Columns of `File.CLINVAR_DIRECTION`."""
     GENE: str = "gene"
     CONDITION: str = "rcv_condition"
     DIRECTION: str = "direction"
@@ -1209,7 +1209,7 @@ class Orientation:
     A2_CLINVAR_RAISING_FLIPPED: str = "a2_clinvar_raising_flipped"
 
 class ClinVarDirection:
-    """Values of `direction` in `FileNames.CLINVAR_CONDITION_DIRECTION`
+    """Values of `direction` in `File.CLINVAR_DIRECTION`
     and of the per-variant `clinvar_direction` column.
     """
     # less gene product or function, LoF (e.g. FHBL, CETP deficiency, any
@@ -1232,7 +1232,7 @@ class ClinVarDirection:
 
 class MarvelRun:
     """File suffixes and columns of a MARVELous (TOML) run directory
-    (`Paths.MARVEL_RUN`): extract writes ``<chunk>.<suffix>`` per
+    (`Dir.MARVEL_RUN`): extract writes ``<chunk>.<suffix>`` per
     genotype file, aggregate/associate ``<prefix>.<suffix>``.
     """
     CARRIERS_SUFFIX: str = ".carriers.tsv.gz"
@@ -1258,7 +1258,7 @@ class MarvelRun:
     STATUS: str = "status"
     # statuses whose genotypes were read
     READ_STATUS: tuple[str, ...] = ("found", "swapped")
-    # `FileNames.MARVEL_RUNS` columns and stage values
+    # `File.MARVEL_RUNS` columns and stage values
     RUNS_ANALYSIS: str = "analysis"
     RUNS_SUBSET: str = "subset"
     RUNS_STAGE: str = "stage"
@@ -1354,142 +1354,142 @@ class EnsemblRsidCheck:
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # FILE NAMES
 
-class FileNames:
-    """File paths, built from `Paths` so they move together."""
-    GENE_LIST: Path = Paths.DATA_RAW / "gene_list.txt"
+class File:
+    """File paths, built from `Dir` so they move together."""
+    GENE_LIST: Path = Dir.RAW / "gene_list.txt"
     # var_annot annotation (annotate_variants.sh): ClinVar export, VEP
     # consequences (UKB AF/AC, never committed), config and main output
     # (side files next to it)
-    ANNOT_CLINVAR: Path = Paths.DATA_RAW / "lipid_clinvar_variants.tsv.gz"
-    ANNOT_VEP: Path = Paths.DATA_TEMP / "vep_varannot_gene_csq.tsv.gz"
-    ANNOTATION_CONFIG: Path = Paths.HERE / "config" / "annotation.toml"
-    ANNOTATED_VARIANTS: Path = (
-        Paths.DATA_PROC / "lipid_varannot_variants.tsv.gz"
+    CLINVAR: Path = Dir.RAW / "lipid_clinvar_variants.tsv.gz"
+    VEP: Path = Dir.TEMP / "vep_varannot_gene_csq.tsv.gz"
+    ANNOT_CONFIG: Path = Dir.HERE / "config" / "annotation.toml"
+    ANNOTATED: Path = (
+        Dir.PROC / "lipid_varannot_variants.tsv.gz"
     )
     # AoU concept search terms and reviewed definitions (aou_phenotypes.sh)
-    AOU_CONCEPTS_SPEC: Path = Paths.HERE / "config" / "aou_concepts_spec.tsv"
-    AOU_PHENOTYPE_DEFINITIONS: Path = (
-        Paths.HERE / "config" / "aou_phenotype_definitions.tsv"
+    AOU_CONCEPTS: Path = Dir.HERE / "config" / "aou_concepts_spec.tsv"
+    AOU_DEFS: Path = (
+        Dir.HERE / "config" / "aou_phenotype_definitions.tsv"
     )
     # marvel extraction: config and full-sample VCFs (submit_two_source.sh)
-    MARVEL_EXTRACT_CONFIG: Path = Paths.HERE / "config" / "marvel_config.toml"
-    PLINK_GENE_VCFS: Path = Paths.DATA_RAW / "plink_gene_vcfs.txt"
-    ICD_CODE_LIST: Path = Paths.DATA_RAW / "icd_codes.txt"
-    EFO_UKB_MAPPING: Path = Paths.DATA_RAW / "efo_ukb_master_mapping.tsv"
-    FINNGEN_MANIFEST: Path = Paths.DATA_RAW / "finngen_r13_manifest.tsv"
-    GWAS_CATALOG_MANUAL_STUDIES: Path = (
-        Paths.DATA_RAW / "gwas_catalog_manual_studies.tsv"
+    EXTRACT_CONFIG: Path = Dir.HERE / "config" / "marvel_config.toml"
+    PLINK_GENE_VCFS: Path = Dir.RAW / "plink_gene_vcfs.txt"
+    ICD_CODES: Path = Dir.RAW / "icd_codes.txt"
+    EFO_UKB_MAPPING: Path = Dir.RAW / "efo_ukb_master_mapping.tsv"
+    FINNGEN_MANIFEST: Path = Dir.RAW / "finngen_r13_manifest.tsv"
+    GWAS_MANUAL: Path = (
+        Dir.RAW / "gwas_catalog_manual_studies.tsv"
     )
-    CLINVAR_VARIANTS: Path = Paths.DATA_RAW / "clinvar_variants.tsv"
-    VARIANTS_REVIEW_STATUS_SUMMARY: Path = (
-        Paths.DATA_PROC / "pah_variants_review_status_summary.tsv"
+    CLINVAR_VARIANTS: Path = Dir.RAW / "clinvar_variants.tsv"
+    REVIEW_SUMMARY: Path = (
+        Dir.PROC / "pah_variants_review_status_summary.tsv"
     )
-    PLP_VARIANTS: Path = Paths.DATA_PROC / "plp_variants.tsv"
+    PLP_VARIANTS: Path = Dir.PROC / "plp_variants.tsv"
     # VEP/LOFTEE consequences of the gene_list.txt genes, one row per
     # variant x transcript (vep_extract.sh, Snellius; has UKB AF/AC, so
     # never committed)
-    VEP_CSQ: Path = Paths.DATA_TEMP / "vep_lipid_gene_csq.tsv.gz"
+    VEP_CSQ: Path = Dir.TEMP / "vep_lipid_gene_csq.tsv.gz"
     # LOFTEE HC PTVs on the canonical transcript (annotate_ptv.py; has UKB
     # AF/AC, so never committed)
-    PTV_VARIANTS: Path = Paths.DATA_PROC / "ptv_variants.tsv.gz"
+    PTV_VARIANTS: Path = Dir.PROC / "ptv_variants.tsv.gz"
     # PTV + ClinVar P/LP + GoF variant list, all genes (combine_variants.py;
     # sites only, committed, normalised) and its per-gene marvel
     # extraction lists (fill `.name` with `str.format(gene=...)`;
     # normalised and original forms, docs/rap_carrier_extraction.md)
-    LIPID_VARIANTS: Path = Paths.DATA_PROC / "lipid_variants.tsv"
+    LIPID_VARIANTS: Path = Dir.PROC / "lipid_variants.tsv"
     # GoF rows of the old per-gene lists (`GOF_VARIANT_SOURCE`; snapshot
     # before combine_variants.py overwrote them; sites only, committed)
-    GOF_VARIANTS: Path = Paths.DATA_RAW / "gof_variants.tsv"
+    GOF_VARIANTS: Path = Dir.RAW / "gof_variants.tsv"
     # AM rows of the old per-gene lists (`AM_VARIANT_SOURCE`, all classes;
     # snapshot as `GOF_VARIANTS`; sites only, committed)
-    AM_VARIANTS: Path = Paths.DATA_RAW / "am_variants.tsv"
+    AM_VARIANTS: Path = Dir.RAW / "am_variants.tsv"
     # single GoF variants forced into the list and reported one by one
     # (`SELECTED_GOF_VARIANT_SOURCE`; sites and names only, committed)
-    SELECTED_VARIANTS: Path = Paths.DATA_RAW / "selected_variants.tsv"
-    VARIANT_LIST_TEMPLATE: Path = Paths.DATA_TEMP / "{gene}_variants.tsv"
+    SELECTED_VARIANTS: Path = Dir.RAW / "selected_variants.tsv"
+    VARIANT_LIST: Path = Dir.TEMP / "{gene}_variants.tsv"
     # curated gene x ClinVar condition -> `ClinVarDirection`
-    CLINVAR_CONDITION_DIRECTION: Path = (
-        Paths.DATA_RAW / "clinvar_condition_direction.tsv"
+    CLINVAR_DIRECTION: Path = (
+        Dir.RAW / "clinvar_condition_direction.tsv"
     )
     # own UKB/AoU association results (marvel), one row per file/outcome
-    UKB_PHENO: Path = Paths.DATA_PROC / "lipids_full_pheno.tsv.gz"
-    MARVEL_RESULTS: Path = Paths.DATA_RAW / "marvel_results.tsv"
+    UKB_PHENO: Path = Dir.PROC / "lipids_full_pheno.tsv.gz"
+    MARVEL_RESULTS: Path = Dir.RAW / "marvel_results.tsv"
     # new marvel runs, one row per TOML (create_config.py)
-    MARVEL_RUNS: Path = Paths.DATA_RAW / "marvel_runs.tsv"
+    MARVEL_RUNS: Path = Dir.RAW / "marvel_runs.tsv"
     # `LIPID_VARIANTS` minus `Const.EXCLUDED_GENES`: the per-variant
     # list of new marvel (create_config.py; sites only)
-    MARVEL_VARIANTS: Path = Paths.DATA_TEMP / "lipid_variants_marvel.tsv.gz"
+    MARVEL_VARIANTS: Path = Dir.TEMP / "lipid_variants_marvel.tsv.gz"
     # UKB carrier burden (burden_exposure.py --summary): per mask the
     # listed and read sites and the carriers of the burden runs
-    BURDEN_EXPOSURE_SUMMARY: Path = (
-        Paths.OUTPUT / "burden_exposure_summary.tsv.gz"
+    BURDEN_SUMMARY: Path = (
+        Dir.OUTPUT / "burden_exposure_summary.tsv.gz"
     )
     # UKB carrier counts per main burden mask (ukb_carrier_counts.py;
     # AoU counterpart: tables/aou_ptv_am_carrier_counts.tsv)
-    UKB_CARRIER_COUNTS: Path = Paths.TABLES / "ukb_carrier_counts.tsv"
+    UKB_COUNTS: Path = Dir.TABLES / "ukb_carrier_counts.tsv"
     # AoU carrier counts for PTV and AM (aou-tools aggregate, committed)
-    AOU_PTV_AM_CARRIER_COUNTS: Path = (
-        Paths.TABLES / "aou_ptv_am_carrier_counts.tsv"
+    AOU_COUNTS: Path = (
+        Dir.TABLES / "aou_ptv_am_carrier_counts.tsv"
     )
     # AoU and UKB side by side for am / ptv / am+ptv
     # (combine_carrier_counts.py)
-    CARRIER_COUNTS_PTV_AM: Path = (
-        Paths.TABLES / "aou_ukb_ptv_am_carrier_counts.tsv"
+    COMBINED_COUNTS: Path = (
+        Dir.TABLES / "aou_ukb_ptv_am_carrier_counts.tsv"
     )
     # carriers x outcomes, long (`CarrierOutcome`): UKB from the marvel
     # runs (ukb_carrier_events.py, Snellius, unmasked), AoU from the
     # Workbench (aou_carrier_events.py, masked, copied here by hand)
-    UKB_CARRIER_EVENTS: Path = Paths.TABLES / "ukb_carrier_events.tsv"
-    AOU_CARRIER_EVENTS: Path = Paths.TABLES / "aou_carrier_events.tsv"
+    UKB_EVENTS: Path = Dir.TABLES / "ukb_carrier_events.tsv"
+    AOU_EVENTS: Path = Dir.TABLES / "aou_carrier_events.tsv"
     # sample counts of that run (aou_carrier_events.py <prefix>_samples.tsv)
-    AOU_CARRIER_EVENTS_SAMPLES: Path = (
-        Paths.TABLES / "aou_carrier_events_samples.tsv"
+    AOU_SAMPLES: Path = (
+        Dir.TABLES / "aou_carrier_events_samples.tsv"
     )
     # both side by side, one row per gene/category x outcome
     # (carrier_outcome_overview.py)
-    CARRIER_OUTCOME_OVERVIEW: Path = (
-        Paths.TABLES / "carrier_outcome_overview.tsv"
+    EVENTS_OVERVIEW: Path = (
+        Dir.TABLES / "carrier_outcome_overview.tsv"
     )
     # events and samples per outcome: UKB, AoU and total (outcome_totals.py)
-    OUTCOME_TOTALS: Path = Paths.TABLES / "outcome_totals.tsv"
+    OUTCOME_TOTALS: Path = Dir.TABLES / "outcome_totals.tsv"
     # burden masks as a long variant list for new marvel (one row per
     # site and mask, category `VariantListColumns.MASK`; `{suffix}` ""
     # or `Burden.FALLBACK_SUFFIX`; sites only, committed)
-    BURDEN_MASK_VARIANTS_TEMPLATE: Path = (
-        Paths.DATA_PROC / "lipid_mask_variants{suffix}.tsv.gz"
+    MASK_VARIANTS: Path = (
+        Dir.PROC / "lipid_mask_variants{suffix}.tsv.gz"
     )
     # marvel exposure file of the apoe runs (apoe_exposure.py): ID column plus
     # one 0/1 carrier column per APOE diplotype
-    APOE_EXPOSURE: Path = Paths.DATA_PROC / "apoe_diplotype.tsv.gz"
+    APOE_EXPOSURE: Path = Dir.PROC / "apoe_diplotype.tsv.gz"
     # new marvel: copy of one run's results (`marvel_runs.tsv` prefix)
-    MARVEL_RUN_STORE_TEMPLATE: str = "{prefix}_results.tsv.gz"
+    RUN_STORE: str = "{prefix}_results.tsv.gz"
     # curated study accession -> study group and APOE stratum
-    APOE_STRATA: Path = Paths.DATA_RAW / "apoe_strata.tsv"
+    APOE_STRATA: Path = Dir.RAW / "apoe_strata.tsv"
     # curated outcome x study exclusions, applied before the recency cap
-    STUDY_OUTCOME_REVIEW: Path = Paths.DATA_RAW / "study_outcome_review.tsv"
-    TASKS_FILE: Path = Paths.DATA_TEMP / "tasks.tsv"
+    STUDY_REVIEW: Path = Dir.RAW / "study_outcome_review.tsv"
+    TASKS: Path = Dir.TEMP / "tasks.tsv"
     # (study, outcome) labels for the per-study filter outfiles
-    STUDY_OUTCOMES_FILE: Path = Paths.DATA_TEMP / "study_outcomes.tsv"
+    STUDY_OUTCOMES: Path = Dir.TEMP / "study_outcomes.tsv"
     # flanked gene regions, frozen at prep time for the filter tasks
-    GENE_REGIONS_FILE: Path = Paths.DATA_TEMP / "gene_regions.tsv"
-    STUDY_DISCOVERY_LOG: Path = Paths.DATA_TEMP / "study_discovery_log.tsv.gz"
-    MERGED_ASSOCIATIONS: Path = (
-        Paths.OUTPUT / "merged_associations.tsv.gz"
+    GENE_REGIONS: Path = Dir.TEMP / "gene_regions.tsv"
+    STUDY_LOG: Path = Dir.TEMP / "study_discovery_log.tsv.gz"
+    MERGED: Path = (
+        Dir.OUTPUT / "merged_associations.tsv.gz"
     )
     # per-study effect scale: metadata, inference and final call
-    STUDY_EFFECT_SCALE: Path = (
-        Paths.OUTPUT / "study_effect_scale.tsv.gz"
+    EFFECT_SCALE: Path = (
+        Dir.OUTPUT / "study_effect_scale.tsv.gz"
     )
     # merged-associations rows matching a (non-AM) gene variant-list entry
-    MATCHED_VARIANTS: Path = Paths.OUTPUT / "matched_variants.tsv.gz"
+    MATCHED_VARIANTS: Path = Dir.OUTPUT / "matched_variants.tsv.gz"
     # marvel gene-burden rows of the merged associations (burden_exposure.py
     # masks), written by match_variants.py for meta_analysis --ukb-burden
-    MATCHED_BURDEN: Path = Paths.OUTPUT / "matched_burden.tsv.gz"
+    MATCHED_BURDEN: Path = Dir.OUTPUT / "matched_burden.tsv.gz"
     # IVW meta-analysis per `Ancestry` code; `{suffix}` is "" or
     # "_<label>" (`meta_analysis.py --label`)
-    META_ANALYSIS_TEMPLATE: str = "meta_{ancestry}{suffix}.tsv.gz"
+    META: str = "meta_{ancestry}{suffix}.tsv.gz"
     # gene-level burden (IVW over the oriented variant effects)
-    BURDEN_TEMPLATE: str = "burden_{ancestry}{suffix}.tsv.gz"
+    BURDEN: str = "burden_{ancestry}{suffix}.tsv.gz"
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1603,7 +1603,7 @@ class FigureNames:
     }
     # main-analysis figures: a full file name without suffix, or, ending
     # in '_', the start of one; every other figure goes to
-    # `Paths.FIGURES_SENSITIVITY` (`figure_utils.save`)
+    # `Dir.SENSITIVITY` (`figure_utils.save`)
     MAIN_FIGURES: tuple[str, ...] = (
         "forest_cohort_burden_eur_controls",
         "forest_cohort_burden_eur_dementia",
@@ -1733,5 +1733,5 @@ class FigureStyle:
 # `bh_gen_constants.py src/project_constants.py`
 
 SHELL_EXPORT: tuple[type, ...] = (
-    Paths, Resources, Annotation, FileNames,
+    Dir, Res, Annotation, File,
 )

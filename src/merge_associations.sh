@@ -63,7 +63,7 @@ else
     bh_source_constants "$(dirname "${BASH_SOURCE[0]}")/project_constants.sh"
 fi
 ROOT="${PROJECT_ROOT}"
-STUDY_OUTCOMES_FILE="${FILENAMES_STUDY_OUTCOMES_FILE}"
+STUDY_OUTCOMES_FILE="${FILE_STUDY_OUTCOMES}"
 
 export RUNLOG_ROOT="${ROOT}"
 # shellcheck disable=SC2034  # read by runlog_setup (setup.sh)

@@ -30,8 +30,9 @@ from project_constants import (
     Ancestry,
     ColumnNames,
     Const,
+    Dir,
     EffectScale,
-    FileNames,
+    File,
     GeneColumns,
     Gwas,
     HarmonisedColumns,
@@ -40,7 +41,6 @@ from project_constants import (
     MarvelColumns,
     MetaColumns,
     OutcomeColumns,
-    Paths,
     Regex,
     RunlogOrder,
     SourceColumnMaps,
@@ -69,7 +69,7 @@ def load_filter_results(
     """Load, label and harmonise the filtered per-study result files.
 
     Only the `outfile` paths in the current
-    `FileNames.STUDY_OUTCOMES_FILE` are read, so stale files left in
+    `File.STUDY_OUTCOMES` are read, so stale files left in
     `gwas_filtered/` (from studies bumped past the cap, or the old
     per-gene layout) are ignored. Listed outfiles that do not exist yet
     are skipped with a warning. Each file (one study, all genes) is read
@@ -97,7 +97,7 @@ def load_filter_results(
     FileNotFoundError
         If the study-outcomes file does not exist.
     """
-    tasks = functions.load_tasks(FileNames.STUDY_OUTCOMES_FILE)
+    tasks = functions.load_tasks(File.STUDY_OUTCOMES)
     frames = []
     missing: list[Path] = []
     n_files = 0
@@ -145,7 +145,7 @@ def load_filter_results(
         preview = ", ".join(str(p) for p in missing[:3])
         log_warn(
             f"{len(missing)} outfiles listed in "
-            f"{FileNames.STUDY_OUTCOMES_FILE} "
+            f"{File.STUDY_OUTCOMES} "
             f"do not exist yet, skipped (first: {preview})"
         )
 
@@ -362,7 +362,7 @@ def load_marvel_results(
         path = Path(entry["path"])
         if path not in cache:
             functions.require_file(
-                path, f"{FileNames.MARVEL_RESULTS}: results file"
+                path, f"{File.MARVEL_RESULTS}: results file"
             )
             cache[path] = functions.read_marvel_results(path)
         results = cache[path]
@@ -596,19 +596,19 @@ def _read_discovery_log() -> pd.DataFrame:
     Returns
     -------
     audit : `pd.DataFrame`
-        `FileNames.STUDY_DISCOVERY_LOG`, all columns as strings with
+        `File.STUDY_LOG`, all columns as strings with
         blanks as `""`; empty (warned) if the file does not exist.
     """
-    if not FileNames.STUDY_DISCOVERY_LOG.exists():
+    if not File.STUDY_LOG.exists():
         log_warn(
-            f"{FileNames.STUDY_DISCOVERY_LOG} not found: GWAS Catalog "
+            f"{File.STUDY_LOG} not found: GWAS Catalog "
             "trait labels and mapped traits left empty (rerun "
             "gwas_cat_prep.py, or gzip an existing uncompressed "
             "study_discovery_log.tsv)"
         )
         return pd.DataFrame()
     return pd.read_csv(
-        FileNames.STUDY_DISCOVERY_LOG, sep="\t", dtype=str
+        File.STUDY_LOG, sep="\t", dtype=str
     ).fillna("")
 
 
@@ -632,7 +632,7 @@ def _study_mapped_traits(audit: pd.DataFrame) -> dict[str, tuple[str, str]]:
         return {}
     if not all(col in audit.columns for col in columns):
         log_warn(
-            f"{FileNames.STUDY_DISCOVERY_LOG} has no mapped-trait columns: "
+            f"{File.STUDY_LOG} has no mapped-trait columns: "
             "mapped_trait_* left empty (rerun gwas_cat_prep.py)"
         )
         return {}
@@ -668,7 +668,7 @@ def _study_ancestry(audit: pd.DataFrame) -> dict[str, str]:
         groups = audit[ColumnNames.ANCESTRY_GROUP]
     else:
         log_warn(
-            f"{FileNames.STUDY_DISCOVERY_LOG} has no ancestry_group column: "
+            f"{File.STUDY_LOG} has no ancestry_group column: "
             "harmonised from ancestry here (rerun gwas_cat_prep.py)"
         )
         groups = audit[ColumnNames.ANCESTRY].map(functions.harmonise_ancestry)
@@ -736,14 +736,14 @@ def _set_effect_scales(
     combined : `pd.DataFrame`
         `combined` with `study_effect_scale` from
         `functions.infer_effect_scales` (`EffectScale.UNKNOWN` for rows
-        without a study accession). Writes `FileNames.STUDY_EFFECT_SCALE`.
+        without a study accession). Writes `File.EFFECT_SCALE`.
     """
     hc = HarmonisedColumns
     scales = functions.infer_effect_scales(combined, audit)
-    Paths.OUTPUT.mkdir(parents=True, exist_ok=True)
-    functions.write_table_atomic(scales, FileNames.STUDY_EFFECT_SCALE)
+    Dir.OUTPUT.mkdir(parents=True, exist_ok=True)
+    functions.write_table_atomic(scales, File.EFFECT_SCALE)
     log_info(
-        f"wrote {len(scales)} studies to {FileNames.STUDY_EFFECT_SCALE}"
+        f"wrote {len(scales)} studies to {File.EFFECT_SCALE}"
     )
     lookup = dict(
         zip(
@@ -900,8 +900,8 @@ def merge_results() -> None:
     FileNotFoundError
         If the gene or ICD/outcome placeholder files have not been filled in.
     """
-    genes_df = functions.load_gene_table(FileNames.GENE_LIST)
-    icd_df = functions.load_icd_table(FileNames.ICD_CODE_LIST)
+    genes_df = functions.load_gene_table(File.GENE_LIST)
+    icd_df = functions.load_icd_table(File.ICD_CODES)
     icd_df = functions.apply_outcome_efo_overrides(icd_df)
 
     outcome_desc = _outcome_descriptions(icd_df)
@@ -947,14 +947,14 @@ def merge_results() -> None:
 
     regions = {
         gene_row[ColumnNames.GENE]: functions.gene_row_region(
-            gene_row, Const.GENE_FLANK_BP
+            gene_row, Const.GENE_FLANK
         )
         for _, gene_row in genes_df.iterrows()
     }
     log_stage("marvel")
     marvel_df = functions.load_marvel_table()
     if marvel_df.empty:
-        log_info(f"no own results listed in {FileNames.MARVEL_RESULTS}")
+        log_info(f"no own results listed in {File.MARVEL_RESULTS}")
     parts.extend(load_marvel_results(regions, marvel_df))
 
     # fetch each (efo_id, child_traits) query once and filter it for every
@@ -1098,9 +1098,9 @@ def merge_results() -> None:
     )
 
     log_stage("write")
-    Paths.OUTPUT.mkdir(parents=True, exist_ok=True)
-    functions.write_table_atomic(combined, FileNames.MERGED_ASSOCIATIONS)
-    log_info(f"wrote {len(combined)} rows to {FileNames.MERGED_ASSOCIATIONS}")
+    Dir.OUTPUT.mkdir(parents=True, exist_ok=True)
+    functions.write_table_atomic(combined, File.MERGED)
+    log_info(f"wrote {len(combined)} rows to {File.MERGED}")
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1127,7 +1127,7 @@ def main() -> None:
     parser = _init_cmd_args()
     _parse_cmd_args(parser)
 
-    with runlog_setup(root=Paths.HERE, order=RunlogOrder.MERGE_ASSOCIATIONS):
+    with runlog_setup(root=Dir.HERE, order=RunlogOrder.MERGE_ASSOCIATIONS):
         merge_results()
 
 

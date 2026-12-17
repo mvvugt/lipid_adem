@@ -26,7 +26,7 @@ import functions
 from project_constants import (
     Ancestry,
     ColumnNames,
-    FileNames,
+    File,
     Gwas,
     HarmonisedColumns,
     Marvel,
@@ -49,13 +49,13 @@ _SAMPLE_GROUP_SPLIT: re.Pattern[str] = re.compile(r"[,;]\s+")
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def load_catalog_studies(
-    path: Path = FileNames.STUDY_DISCOVERY_LOG,
+    path: Path = File.STUDY_LOG,
 ) -> pd.DataFrame:
     """Read family, ancestry form and cohorts of the discovered studies.
 
     Parameters
     ----------
-    path : `Path`, optional, default: `FileNames.STUDY_DISCOVERY_LOG`
+    path : `Path`, optional, default: `File.STUDY_LOG`
         gwas_cat_prep.py output.
 
     Returns
@@ -186,7 +186,7 @@ def add_study_family(rows: pd.DataFrame) -> pd.DataFrame:
                 unknown.append(study)
     if unknown:
         log_warn(
-            f"not in {FileNames.STUDY_DISCOVERY_LOG.name}, each counted as "
+            f"not in {File.STUDY_LOG.name}, each counted as "
             f"a study of its own: {', '.join(sorted(unknown))}"
         )
     labelled = rows.copy()

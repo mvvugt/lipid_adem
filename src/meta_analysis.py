@@ -59,14 +59,14 @@ from project_constants import (
     Burden,
     ClinVarDirection,
     Const,
+    Dir,
     EffectScale,
-    FileNames,
+    File,
     HarmonisedColumns,
     Meta,
     MetaColumns,
     MetaLevel,
     Orientation,
-    Paths,
     Regex,
     RunlogOrder,
     TherapyDirection,
@@ -253,12 +253,12 @@ def _rank_rows(rows: pd.DataFrame) -> pd.DataFrame:
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def load_matched(path: Path = FileNames.MATCHED_VARIANTS) -> pd.DataFrame:
+def load_matched(path: Path = File.MATCHED_VARIANTS) -> pd.DataFrame:
     """Read the matched GWAS rows and add the variant-site key.
 
     Parameters
     ----------
-    path : `Path`, optional, default: `FileNames.MATCHED_VARIANTS`
+    path : `Path`, optional, default: `File.MATCHED_VARIANTS`
         The matched table.
 
     Returns
@@ -824,8 +824,8 @@ def orient(rows: pd.DataFrame) -> pd.DataFrame:
     """Orient every row's effect per variant.
 
     The a2 allele is used, or a1 when any of the variant's list sources
-    is `VariantSource.GOF` or `Constants.
-    SELECTED_GOF_VARIANT_SOURCE` (`a2_gof_flipped`) or any of its
+    is `VariantSource.GOF` or
+    `VariantSource.SELECTED_GOF` (`a2_gof_flipped`) or any of its
     rows has `clinvar_direction` `raising` (`a2_clinvar_raising_flipped`;
     GoF wins when both apply). So every effect is that of lower gene
     function. Then genes whose drugs raise gene function are flipped
@@ -1256,8 +1256,8 @@ def load_ukb_burden(
     studies: list[str] | None,
     outcomes: list[str] | None,
     variant_sources: list[str] | None,
-    path: Path = FileNames.MATCHED_BURDEN,
-    summary_path: Path = FileNames.BURDEN_EXPOSURE_SUMMARY,
+    path: Path = File.MATCHED_BURDEN,
+    summary_path: Path = File.BURDEN_SUMMARY,
 ) -> pd.DataFrame:
     """Read the UKB carrier-burden rows of the run's mask.
 
@@ -1269,7 +1269,7 @@ def load_ukb_burden(
         `--studies` and `--outcomes`; `None` keeps all.
     variant_sources : `list[str]` or `None`
         `--variant-sources`, which pick the mask (`_ukb_base_mask`).
-    path : `Path`, optional, default: `FileNames.MATCHED_BURDEN`
+    path : `Path`, optional, default: `File.MATCHED_BURDEN`
         match_variants.py output.
     summary_path : `Path`, optional
         burden_exposure.py summary, for each exposure's sites.
@@ -1502,7 +1502,7 @@ def meta_analysis(
         group has it.
     ukb_burden : `bool`, optional, default: `False`
         In the gene burden, use the UKB carrier-burden estimates
-        (`FileNames.MATCHED_BURDEN`, `load_ukb_burden`) instead of the IVW
+        (`File.MATCHED_BURDEN`, `load_ukb_burden`) instead of the IVW
         over UKB's variants; the per-variant tables are unchanged. With
         no per-variant rows left, only the gene burden is written.
     require_expected_scale : `bool`, optional, default: `False`
@@ -1627,7 +1627,7 @@ def _prepare_rows(
         when no rows are left.
     """
     log_stage("load_matched")
-    matched = load_matched(FileNames.MATCHED_VARIANTS)
+    matched = load_matched(File.MATCHED_VARIANTS)
     is_excluded = matched[VariantListColumns.OUT_GENE].isin(
         Const.EXCLUDED_GENES
     )
@@ -1720,14 +1720,14 @@ def _empty_rows(keys: list[str]) -> pd.DataFrame:
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def load_apoe_strata(path: Path = FileNames.APOE_STRATA) -> pd.DataFrame:
+def load_apoe_strata(path: Path = File.APOE_STRATA) -> pd.DataFrame:
     """Read the curated study accession -> study group and APOE stratum.
 
     See `data/raw/apoe_strata.SOURCE.md`.
 
     Parameters
     ----------
-    path : `Path`, optional, default: `FileNames.APOE_STRATA`
+    path : `Path`, optional, default: `File.APOE_STRATA`
         TSV with `study_accession`, `study_group` and `apoe_stratum`.
 
     Returns
@@ -1975,8 +1975,8 @@ def _analyse_and_write(
         log_stage("gene_burden")
         burden = add_therapy_direction(gene_burden(rows, keys, ukb))
         log_stage("write")
-        Paths.OUTPUT.mkdir(parents=True, exist_ok=True)
-        path = Paths.OUTPUT / FileNames.BURDEN_TEMPLATE.format(
+        Dir.OUTPUT.mkdir(parents=True, exist_ok=True)
+        path = Dir.OUTPUT / File.BURDEN.format(
             ancestry=ancestry, suffix=suffix
         )
         functions.write_table_atomic(burden, path)
@@ -2014,23 +2014,23 @@ def _analyse_and_write(
         )
 
     outputs = [
-        (FileNames.META_ANALYSIS_TEMPLATE, add_therapy_direction(pooled),
+        (File.META, add_therapy_direction(pooled),
          suffix),
     ]
     if gene_level:
         log_stage("gene_burden")
         burden = gene_burden(rows, keys, ukb)
         outputs.append(
-            (FileNames.BURDEN_TEMPLATE, add_therapy_direction(burden),
+            (File.BURDEN, add_therapy_direction(burden),
              suffix)
         )
     else:
         log_info("no gene burden (--no-gene-burden)")
 
     log_stage("write")
-    Paths.OUTPUT.mkdir(parents=True, exist_ok=True)
+    Dir.OUTPUT.mkdir(parents=True, exist_ok=True)
     for template, table, file_suffix in outputs:
-        path = Paths.OUTPUT / template.format(
+        path = Dir.OUTPUT / template.format(
             ancestry=ancestry, suffix=file_suffix
         )
         functions.write_table_atomic(table, path)
@@ -2115,7 +2115,7 @@ def _init_cmd_args() -> argparse.ArgumentParser:
         action="store_true",
         help=(
             "gene burden: UKB carrier-burden estimates "
-            f"({FileNames.MATCHED_BURDEN.name}, burden_exposure.py) instead "
+            f"({File.MATCHED_BURDEN.name}, burden_exposure.py) instead "
             "of the IVW over UKB's variants; needs --variant-sources GoF "
             "or PTV/ClinVar"
         ),
@@ -2163,7 +2163,7 @@ def main() -> None:
     parser = _init_cmd_args()
     args = _parse_cmd_args(parser)
 
-    with runlog_setup(root=Paths.HERE, order=RunlogOrder.META_ANALYSIS):
+    with runlog_setup(root=Dir.HERE, order=RunlogOrder.META_ANALYSIS):
         meta_analysis(
             args.ancestry,
             studies=args.studies,

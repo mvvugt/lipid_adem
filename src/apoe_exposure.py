@@ -20,8 +20,8 @@ from log_tools.setup import runlog_setup
 import functions
 from project_constants import (
     Apoe,
-    FileNames,
-    Paths,
+    Dir,
+    File,
     RunlogOrder,
     Ukb,
 )
@@ -83,8 +83,8 @@ def apoe_indicators(
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def apoe_exposure(
     column: str = Apoe.UKB_COL,
-    pheno: Path = FileNames.UKB_PHENO,
-    out: Path = FileNames.APOE_EXPOSURE,
+    pheno: Path = File.UKB_PHENO,
+    out: Path = File.APOE_EXPOSURE,
 ) -> None:
     """Read the genotype column, build the indicators and write them.
 
@@ -92,9 +92,9 @@ def apoe_exposure(
     ----------
     column : `str`, optional, default: `Apoe.UKB_COL`
         APOE genotype column of `pheno`.
-    pheno : `Path`, optional, default: `FileNames.UKB_PHENO`
+    pheno : `Path`, optional, default: `File.UKB_PHENO`
         UKB phenotype file with `Ukb.ID_COL`.
-    out : `Path`, optional, default: `FileNames.APOE_EXPOSURE`
+    out : `Path`, optional, default: `File.APOE_EXPOSURE`
         Exposure file to write (gzipped TSV, written atomically).
 
     Returns
@@ -170,20 +170,20 @@ def _init_cmd_args() -> argparse.ArgumentParser:
         "--column",
         default=Apoe.UKB_COL,
         help=(
-            f"APOE genotype column of {FileNames.UKB_PHENO.name} "
+            f"APOE genotype column of {File.UKB_PHENO.name} "
             "(default: %(default)s)"
         ),
     )
     parser.add_argument(
         "--pheno",
         type=Path,
-        default=FileNames.UKB_PHENO,
+        default=File.UKB_PHENO,
         help="UKB phenotype file (default: %(default)s)",
     )
     parser.add_argument(
         "--out",
         type=Path,
-        default=FileNames.APOE_EXPOSURE,
+        default=File.APOE_EXPOSURE,
         help="exposure file to write (default: %(default)s)",
     )
     return parser
@@ -203,7 +203,7 @@ def main() -> None:
     parser = _init_cmd_args()
     args = _parse_cmd_args(parser)
 
-    with runlog_setup(root=Paths.HERE, order=RunlogOrder.APOE_EXPOSURE):
+    with runlog_setup(root=Dir.HERE, order=RunlogOrder.APOE_EXPOSURE):
         apoe_exposure(args.column, pheno=args.pheno, out=args.out)
 
 

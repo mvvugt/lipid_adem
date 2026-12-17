@@ -51,14 +51,14 @@ import figure_utils as futils
 from pathlib import Path
 from project_constants import (
         Const,
+        Dir,
         FigureColumns as FCols,
         FigureNames as FigNames,
         FigureStyle as FStyle,
-        FileNames,
+        File,
         HarmonisedColumns,
         MetaColumns,
         MetaLevel,
-        Paths,
         VariantListColumns,
         VariantSource,
         )
@@ -86,7 +86,7 @@ parser.add_argument('-l', '--label',
                     '%(default)s)')
 parser.add_argument('-o', '--out-dir',
                     type = Path,
-                    default = Paths.FIGURES,
+                    default = Dir.FIGURES,
                     help = 'output directory (default: %(default)s)')
 parser.add_argument('-m', '--max-or',
                     type = float,
@@ -135,13 +135,13 @@ VARIANT_TITLE = 'Variant'
 ## ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def variant_names(path: Path = FileNames.SELECTED_VARIANTS
+def variant_names(path: Path = File.SELECTED_VARIANTS
                   ) -> dict[str, str]:
     """Figure label per selected variant site.
 
     Parameters
     ----------
-    path : `Path`, optional, default: `FileNames.SELECTED_VARIANTS`
+    path : `Path`, optional, default: `File.SELECTED_VARIANTS`
         The hand-made list (`chr`, `pos`, `a1`, `a2`, ..., `name`).
 
     Returns
@@ -442,7 +442,7 @@ def variant_panels(rows: pd.DataFrame, title: str,
 ## Load data
 ## ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-path = Paths.OUTPUT / FileNames.META_ANALYSIS_TEMPLATE.format(
+path = Dir.OUTPUT / File.META.format(
         ancestry = args.ancestry, suffix = f'_{args.label}')
 meta = futils.load_burden(path, keep_lipids = True)
 if meta is None:

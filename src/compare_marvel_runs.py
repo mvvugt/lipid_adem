@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Compare the new MARVELous two-source run (`Paths.MARVEL_RUN`, Snellius,
+Compare the new MARVELous two-source run (`Dir.MARVEL_RUN`, Snellius,
 submit_two_source.sh) with the old per-gene marvel runs (Myriad):
 
 1. variant lists: the old per-gene `*_variants.tsv` lists against the new
@@ -42,12 +42,12 @@ from log_tools.setup import runlog_setup
 
 from project_constants import (
     Const,
-    FileNames,
+    Dir,
+    File,
     Marvel,
     MarvelColumns,
     MarvelCompareColumns,
     MarvelRun,
-    Paths,
     Regex,
     RunlogOrder,
     Ukb,
@@ -61,21 +61,21 @@ _MC = MarvelColumns
 # old per-gene wide carriers files (`f.eid` + one column per variant),
 # copied from Myriad
 OLD_CARRIERS_TEMPLATE: str = str(
-    Paths.DATA_TEMP / "{gene}_variant_extraction.tsv.gz"
+    Dir.TEMP / "{gene}_variant_extraction.tsv.gz"
 )
 # rows per chunk when streaming an old wide carriers file
 OLD_CARRIERS_CHUNK_ROWS: int = 50_000
-# old per-gene store of all marvel results (in `Paths.MARVEL_STORE`)
+# old per-gene store of all marvel results (in `Dir.MARVEL_STORE`)
 MARVEL_STORE_TEMPLATE: str = "{gene}_results.tsv.gz"
-# per-variant all-samples run of `FileNames.MARVEL_RUNS`
+# per-variant all-samples run of `File.MARVEL_RUNS`
 # (create_config.py), the one checked against the old per-gene stores
 MARVEL_VARIANT_PREFIX: str = "lipid_variant_all"
 # the variant part of a marvel exposure / carriers column name
 _VARIANT_PATTERN: str = Regex.MARVEL_VARIANT
 _KEY_SEP: str = ":"
 # counts only; individual-level output goes to _COMPARISON_TEMP
-_COMPARISON: Path = Paths.HERE / "results" / "marvel_comparison"
-_COMPARISON_TEMP: Path = Paths.DATA_TEMP / "marvel_comparison"
+_COMPARISON: Path = Dir.HERE / "results" / "marvel_comparison"
+_COMPARISON_TEMP: Path = Dir.TEMP / "marvel_comparison"
 _VARIANT_LISTS_NAME: str = "variant_lists.tsv.gz"
 _CARRIERS_NAME: str = "carriers.tsv.gz"
 _RESULTS_NAME: str = "results.tsv.gz"
@@ -286,7 +286,7 @@ def load_old_lists(genes: list[str]) -> pd.DataFrame:
     """
     frames = []
     for gene in genes:
-        template = FileNames.VARIANT_LIST_TEMPLATE
+        template = File.VARIANT_LIST
         path = template.with_name(template.name.format(gene=gene))
         if not path.exists():
             log_warn(f"{gene}: no old variant list {path}")
@@ -919,7 +919,7 @@ def _log_carrier_summary(table: pd.DataFrame) -> None:
 # results
 
 def load_old_results(
-    genes: list[str], stores: Path = Paths.MARVEL_STORE
+    genes: list[str], stores: Path = Dir.MARVEL_STORE
 ) -> pd.DataFrame:
     """Read the overall variant results of the old per-gene stores.
 
@@ -927,7 +927,7 @@ def load_old_results(
     ----------
     genes : `list` [`str`]
         Genes; a gene without a store is skipped (warned).
-    stores : `Path`, optional, default: `Paths.MARVEL_STORE`
+    stores : `Path`, optional, default: `Dir.MARVEL_STORE`
         Directory of the stores (`MARVEL_STORE_TEMPLATE`).
 
     Returns
@@ -1164,7 +1164,7 @@ def compare_marvel_runs(
     threshold: float = Marvel.CARRIER_THR,
     chunk_rows: int = OLD_CARRIERS_CHUNK_ROWS,
     skip_results: bool = False,
-    old_stores: Path = Paths.MARVEL_STORE,
+    old_stores: Path = Dir.MARVEL_STORE,
     out_dir: Path = _COMPARISON,
     lost_out: Path = _LOST_CARRIERS,
 ) -> None:
@@ -1190,7 +1190,7 @@ def compare_marvel_runs(
         Rows per chunk of the old carriers files.
     skip_results : `bool`, optional, default: `False`
         Skip the results comparison (no per-variant run yet).
-    old_stores : `Path`, optional, default: `Paths.MARVEL_STORE`
+    old_stores : `Path`, optional, default: `Dir.MARVEL_STORE`
         Directory of the old per-gene stores.
     out_dir : `Path`, optional, default: `_COMPARISON`
         Directory of the three summary tables.
@@ -1288,13 +1288,13 @@ def _init_cmd_args() -> argparse.ArgumentParser:
     parser.add_argument(
         "--run-dir",
         type=Path,
-        default=Paths.MARVEL_RUN,
+        default=Dir.MARVEL_RUN,
         help="new MARVELous run directory (default: %(default)s)",
     )
     parser.add_argument(
         "--new-list",
         type=Path,
-        default=FileNames.LIPID_VARIANTS,
+        default=File.LIPID_VARIANTS,
         help="new variant list (default: %(default)s)",
     )
     parser.add_argument(
@@ -1325,7 +1325,7 @@ def _init_cmd_args() -> argparse.ArgumentParser:
     parser.add_argument(
         "--old-stores",
         type=Path,
-        default=Paths.MARVEL_STORE,
+        default=Dir.MARVEL_STORE,
         help="directory of the old per-gene stores (default: %(default)s)",
     )
     parser.add_argument(
@@ -1364,9 +1364,9 @@ def main() -> None:
     args = _parse_cmd_args(parser)
 
     with runlog_setup(
-        root=Paths.HERE, order=RunlogOrder.COMPARE_MARVEL_RUNS
+        root=Dir.HERE, order=RunlogOrder.COMPARE_MARVEL_RUNS
     ):
-        genes = args.genes or read_genes(FileNames.GENE_LIST)
+        genes = args.genes or read_genes(File.GENE_LIST)
         compare_marvel_runs(
             genes,
             args.run_dir,

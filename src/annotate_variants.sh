@@ -122,18 +122,18 @@ for step in "${STEPS[@]}"; do
 done
 
 # defaults: project files and machine resources from the constants
-readonly GENES="${FILENAMES_GENE_LIST}"
-readonly CLINVAR="${FILENAMES_ANNOT_CLINVAR}"
-readonly VEP="${FILENAMES_ANNOT_VEP}"
-readonly CONFIG="${FILENAMES_ANNOTATION_CONFIG}"
-readonly OUTPUT="${FILENAMES_ANNOTATED_VARIANTS}"
-readonly VCV_DB="${RESOURCES_VCV_DB}"
-readonly RCV_DB="${RESOURCES_RCV_DB}"
-readonly VCF_DIR="${RESOURCES_VCF_DIR}"
-readonly VEP_EXTRACT="${RESOURCES_VEP_EXTRACT}"
-readonly AM="${RESOURCES_AM}"
-readonly GOF="${RESOURCES_GOF}"
-readonly REFERENCE="${RESOURCES_REFERENCE}"
+readonly GENES="${FILE_GENE_LIST}"
+readonly CLINVAR="${FILE_CLINVAR}"
+readonly VEP="${FILE_VEP}"
+readonly CONFIG="${FILE_ANNOT_CONFIG}"
+readonly OUTPUT="${FILE_ANNOTATED}"
+readonly VCV_DB="${RES_VCV_DB}"
+readonly RCV_DB="${RES_RCV_DB}"
+readonly VCF_DIR="${RES_VCF_DIR}"
+readonly VEP_EXTRACT="${RES_VEP_EXTRACT}"
+readonly AM="${RES_AM}"
+readonly GOF="${RES_GOF}"
+readonly REFERENCE="${RES_REFERENCE}"
 check_file_readable "${GENES}"
 
 # decide once which steps run (0 = run, shflags convention)
@@ -165,7 +165,7 @@ if (( DO_ANNOTATE == 0 )); then
     fi
 fi
 if (( DO_SELECT == 0 )); then
-    check_file_readable "${FILENAMES_SELECTED_VARIANTS}"
+    check_file_readable "${FILE_SELECTED_VARIANTS}"
     if (( DO_ANNOTATE != 0 )); then check_file_readable "${OUTPUT}"; fi
 fi
 log_info "root: ${ROOT}; steps: ${STEPS[*]}; sources: ${SOURCES[*]}"
@@ -193,11 +193,11 @@ fi
 
 if (( DO_VEP == 0 )); then
     # SLURM job; blocks until it ends and fails if the job fails
-    mkdir -p "${PATHS_SRC_LOGS}" "$(dirname "${VEP}")"
+    mkdir -p "${DIR_SRC_LOGS}" "$(dirname "${VEP}")"
     log_info "vep: submitting vep_extract.sh and waiting for it"
-    sbatch --wait -o "${PATHS_SRC_LOGS}/vep_extract_%j.log" "${VEP_EXTRACT}"   \
+    sbatch --wait -o "${DIR_SRC_LOGS}/vep_extract_%j.log" "${VEP_EXTRACT}"     \
         -e "${FLAGS_env}" -g "${GENES}" -d "${VCF_DIR}"                        \
-        -p "${RESOURCES_VCF_PATTERN}" -o "$(dirname "${VEP}")"                 \
+        -p "${RES_VCF_PATTERN}" -o "$(dirname "${VEP}")"                       \
         -n "$(basename "${VEP}")" -r "${ROOT}" ${VERBOSE_ARG:+"${VERBOSE_ARG}"}
     check_file_readable "${VEP}"
     log_info "vep: wrote ${VEP}"

@@ -29,9 +29,9 @@ from log_tools.setup import runlog_setup
 import functions
 from project_constants import (
     ColumnNames,
-    FileNames,
+    Dir,
+    File,
     Gwas,
-    Paths,
     RunlogOrder,
 )
 
@@ -284,7 +284,7 @@ def run_task(tasks_file: Path, task_id: int, step: int) -> None:
             f"{len(tasks)} rows"
         )
     chunk = tasks.iloc[task_id - 1 : task_id - 1 + step]
-    regions = functions.load_gene_regions(FileNames.GENE_REGIONS_FILE)
+    regions = functions.load_gene_regions(File.GENE_REGIONS)
     log_info(
         f"rows {task_id}-{task_id + len(chunk) - 1} of {len(tasks)}, "
         f"{len(regions)} gene regions"
@@ -383,7 +383,7 @@ def main() -> None:
     parser = _init_cmd_args()
     args = _parse_cmd_args(parser)
 
-    with runlog_setup(root=Paths.HERE, order=RunlogOrder.FILTER_GWAS_CAT):
+    with runlog_setup(root=Dir.HERE, order=RunlogOrder.FILTER_GWAS_CAT):
         run_task(args.tasks_file, args.task_id, args.step)
 
 

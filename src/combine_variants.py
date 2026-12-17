@@ -29,11 +29,11 @@ from project_constants import (
     ColumnNames,
     ConditionDirectionColumns,
     Const,
-    FileNames,
+    Dir,
+    File,
     GeneColumns,
     Marvel,
     NormStatus,
-    Paths,
     VariantListColumns,
     VariantSource,
     VepCsqColumns,
@@ -98,7 +98,7 @@ def load_plp_variants() -> pd.DataFrame:
 
     The GRCh38 coordinates are used (`ClinVar.ASSEMBLY_SUFFIX`).
     Each row's condition gets its direction from
-    `FileNames.CLINVAR_CONDITION_DIRECTION`; conditions missing there are
+    `File.CLINVAR_DIRECTION`; conditions missing there are
     `unknown` (warned). The directions are combined per variant by
     `_collapse_direction`, except that a variant with a consequence in
     `ClinVar.TRUNCATING_CONSEQUENCES` is always `lowering` (less gene
@@ -117,19 +117,19 @@ def load_plp_variants() -> pd.DataFrame:
     FileNotFoundError
         If the P/LP list or the condition-direction table does not exist.
     """
-    for path in (FileNames.PLP_VARIANTS, FileNames.CLINVAR_CONDITION_DIRECTION):
+    for path in (File.PLP_VARIANTS, File.CLINVAR_DIRECTION):
         functions.require_file(path)
     cv = ClinVarColumnNames
     cd = ConditionDirectionColumns
     vc = VariantListColumns
     suffix = ClinVar.ASSEMBLY_SUFFIX
-    plp = pd.read_csv(FileNames.PLP_VARIANTS, sep="\t", dtype=str)
+    plp = pd.read_csv(File.PLP_VARIANTS, sep="\t", dtype=str)
     directions = pd.read_csv(
-        FileNames.CLINVAR_CONDITION_DIRECTION, sep="\t", dtype=str
+        File.CLINVAR_DIRECTION, sep="\t", dtype=str
     )
     log_info(
-        f"{FileNames.PLP_VARIANTS}: {len(plp)} rows; "
-        f"{FileNames.CLINVAR_CONDITION_DIRECTION}: {len(directions)} rows"
+        f"{File.PLP_VARIANTS}: {len(plp)} rows; "
+        f"{File.CLINVAR_DIRECTION}: {len(directions)} rows"
     )
 
     variants = pd.DataFrame(
@@ -164,7 +164,7 @@ def load_plp_variants() -> pd.DataFrame:
     for gene, condition in missing.itertuples(index=False):
         log_warn(
             f"{gene} condition '{condition}' not in "
-            f"{FileNames.CLINVAR_CONDITION_DIRECTION}: counted as unknown"
+            f"{File.CLINVAR_DIRECTION}: counted as unknown"
         )
     variants[cd.DIRECTION] = variants[cd.DIRECTION].fillna(
         ClinVarDirection.UNKNOWN
@@ -202,12 +202,12 @@ def load_plp_variants() -> pd.DataFrame:
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def load_ptv_variants(path: Path = FileNames.PTV_VARIANTS) -> pd.DataFrame:
+def load_ptv_variants(path: Path = File.PTV_VARIANTS) -> pd.DataFrame:
     """Read the PTV list as variant-list rows.
 
     Parameters
     ----------
-    path : `Path`, optional, default: `FileNames.PTV_VARIANTS`
+    path : `Path`, optional, default: `File.PTV_VARIANTS`
         The `annotate_ptv.py` output.
 
     Returns
@@ -241,12 +241,12 @@ def load_ptv_variants(path: Path = FileNames.PTV_VARIANTS) -> pd.DataFrame:
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def load_gof_variants(path: Path = FileNames.GOF_VARIANTS) -> pd.DataFrame:
+def load_gof_variants(path: Path = File.GOF_VARIANTS) -> pd.DataFrame:
     """Read the GoF list as variant-list rows.
 
     Parameters
     ----------
-    path : `Path`, optional, default: `FileNames.GOF_VARIANTS`
+    path : `Path`, optional, default: `File.GOF_VARIANTS`
         The GoF rows of the old per-gene lists (`chr`, `pos`, `a1`, `a2`,
         `source`, `gene`, ...).
 
@@ -276,7 +276,7 @@ def load_gof_variants(path: Path = FileNames.GOF_VARIANTS) -> pd.DataFrame:
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def load_selected_variants(
-    path: Path = FileNames.SELECTED_VARIANTS,
+    path: Path = File.SELECTED_VARIANTS,
 ) -> pd.DataFrame:
     """Read the selected single GoF variants as variant-list rows.
 
@@ -285,7 +285,7 @@ def load_selected_variants(
 
     Parameters
     ----------
-    path : `Path`, optional, default: `FileNames.SELECTED_VARIANTS`
+    path : `Path`, optional, default: `File.SELECTED_VARIANTS`
         Hand-made list (`chr`, `pos`, `a1`, `a2`, `source`, `gene`,
         `name`).
 
@@ -319,12 +319,12 @@ def load_selected_variants(
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def load_am_variants(path: Path = FileNames.AM_VARIANTS) -> pd.DataFrame:
+def load_am_variants(path: Path = File.AM_VARIANTS) -> pd.DataFrame:
     """Read the AlphaMissense list as variant-list rows of the kept classes.
 
     Parameters
     ----------
-    path : `Path`, optional, default: `FileNames.AM_VARIANTS`
+    path : `Path`, optional, default: `File.AM_VARIANTS`
         The AM rows of the old per-gene lists (`chr`, `pos`, `a1`, `a2`,
         `source`, `gene`, `am_pathogenicity`, `tri_class`).
 
@@ -365,19 +365,19 @@ def load_am_variants(path: Path = FileNames.AM_VARIANTS) -> pd.DataFrame:
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def read_gene_regions(
-    path: Path = FileNames.GENE_LIST,
+    path: Path = File.GENE_LIST,
 ) -> dict[str, functions.GeneRegion]:
     """Read the gene regions of the gene list, flanked.
 
     Parameters
     ----------
-    path : `Path`, optional, default: `FileNames.GENE_LIST`
+    path : `Path`, optional, default: `File.GENE_LIST`
         Gene list with `gene`, `chr`, `start` and `end` columns.
 
     Returns
     -------
     regions : `dict[str, functions.GeneRegion]`
-        Gene -> region, `Const.GENE_FLANK_BP` added on both
+        Gene -> region, `Const.GENE_FLANK` added on both
         sides; chrom without a "chr" prefix.
 
     Raises
@@ -387,7 +387,7 @@ def read_gene_regions(
     """
     functions.require_file(path, "gene list")
     cn = ColumnNames
-    flank = Const.GENE_FLANK_BP
+    flank = Const.GENE_FLANK
     genes = pd.read_csv(path, sep="\t", dtype=str)
     return {
         gene: functions.GeneRegion(
@@ -671,11 +671,11 @@ def write_gene_lists(variants: pd.DataFrame) -> None:
     -------
     `None`
         Writes the `marvel_rows` of each gene to
-        `FileNames.VARIANT_LIST_TEMPLATE` (atomic).
+        `File.VARIANT_LIST` (atomic).
     """
     rows = marvel_rows(variants)
     for gene, gene_rows in rows.groupby(VariantListColumns.GENE, sort=True):
-        template = FileNames.VARIANT_LIST_TEMPLATE
+        template = File.VARIANT_LIST
         path = template.with_name(template.name.format(gene=gene))
         path.parent.mkdir(parents=True, exist_ok=True)
         functions.write_table_atomic(gene_rows, path)
@@ -686,7 +686,7 @@ def write_gene_lists(variants: pd.DataFrame) -> None:
 # main
 
 if __name__ == "__main__":
-    with runlog_setup(order=55, root=Paths.HERE):
+    with runlog_setup(order=55, root=Dir.HERE):
         lipid_variants = combine_lists(
             load_ptv_variants(),
             load_plp_variants(),
@@ -695,9 +695,9 @@ if __name__ == "__main__":
             read_gene_regions(),
             selected=load_selected_variants(),
         )
-        FileNames.LIPID_VARIANTS.parent.mkdir(parents=True, exist_ok=True)
-        functions.write_table_atomic(lipid_variants, FileNames.LIPID_VARIANTS)
+        File.LIPID_VARIANTS.parent.mkdir(parents=True, exist_ok=True)
+        functions.write_table_atomic(lipid_variants, File.LIPID_VARIANTS)
         log_info(
-            f"Wrote {len(lipid_variants)} rows to {FileNames.LIPID_VARIANTS}"
+            f"Wrote {len(lipid_variants)} rows to {File.LIPID_VARIANTS}"
         )
         write_gene_lists(lipid_variants)

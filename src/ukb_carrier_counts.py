@@ -3,7 +3,7 @@
 UKB carrier counts per main burden mask, the counterpart of the AoU table
 `tables/aou_ptv_am_carrier_counts.tsv`.
 
-Reads `FileNames.BURDEN_EXPOSURE_SUMMARY` (burden_exposure.py --summary)
+Reads `File.BURDEN_SUMMARY` (burden_exposure.py --summary)
 and writes one row per ``<GENE>_<mask>`` (no `_fb` masks): the sources
 of the mask, the listed and read sites, the carriers, missing calls and
 the sample size. Counts only: the marvel burden exposures are 0/1, so
@@ -25,7 +25,7 @@ import pandas as pd
 from log_tools.emitter import log_info, log_stage
 from log_tools.setup import runlog_setup
 
-from project_constants import Burden, FileNames, Paths, RunlogOrder
+from project_constants import Burden, Dir, File, RunlogOrder
 
 # summary columns (burden_exposure.py `write_summary`)
 _S_GENE = "gene"
@@ -97,7 +97,7 @@ def carrier_counts(
     Parameters
     ----------
     summary : `pd.DataFrame`
-        `FileNames.BURDEN_EXPOSURE_SUMMARY`: one row per mask with
+        `File.BURDEN_SUMMARY`: one row per mask with
         `gene`, `exposure` (``<GENE>_<mask>[_fb]``) and the counts.
     fallback_suffix : `str`, optional, default: `Burden.FALLBACK_SUFFIX`
         Exposures ending in this are left out.
@@ -175,7 +175,7 @@ def write_carrier_counts(summary_path: Path, out: Path) -> None:
     Parameters
     ----------
     summary_path : `Path`
-        `FileNames.BURDEN_EXPOSURE_SUMMARY`.
+        `File.BURDEN_SUMMARY`.
     out : `Path`
         Table to write (gzipped when it ends in ``.gz``).
 
@@ -227,13 +227,13 @@ def _init_cmd_args() -> argparse.ArgumentParser:
     parser.add_argument(
         "--summary",
         type=Path,
-        default=FileNames.BURDEN_EXPOSURE_SUMMARY,
+        default=File.BURDEN_SUMMARY,
         help="burden_exposure.py --summary output (default: %(default)s)",
     )
     parser.add_argument(
         "--out",
         type=Path,
-        default=FileNames.UKB_CARRIER_COUNTS,
+        default=File.UKB_COUNTS,
         help="table to write (default: %(default)s)",
     )
     return parser
@@ -253,7 +253,7 @@ def main() -> None:
     parser = _init_cmd_args()
     args = _parse_cmd_args(parser)
 
-    with runlog_setup(root=Paths.HERE, order=RunlogOrder.UKB_CARRIER_COUNTS):
+    with runlog_setup(root=Dir.HERE, order=RunlogOrder.UKB_CARRIER_COUNTS):
         write_carrier_counts(args.summary, args.out)
 
 

@@ -20,9 +20,9 @@ from log_tools.emitter import log_info, log_warn
 from log_tools.setup import runlog_setup
 from project_constants import (
     ColumnNames,
-    FileNames,
+    Dir,
+    File,
     GeneColumns,
-    Paths,
     VariantSource,
     VepCsqColumns,
 )
@@ -31,7 +31,7 @@ from project_constants import (
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # CONSTANTS
 
-# columns of `FileNames.PTV_VARIANTS`, in output order
+# columns of `File.PTV_VARIANTS`, in output order
 PTV_COLUMNS: list[str] = [
     VepCsqColumns.CHROM,
     VepCsqColumns.POS,
@@ -103,24 +103,24 @@ def filter_ptv(csq: pd.DataFrame, genes: pd.DataFrame) -> pd.DataFrame:
 # main
 
 if __name__ == "__main__":
-    with runlog_setup(order=51, root=Paths.HERE):
+    with runlog_setup(order=51, root=Dir.HERE):
         # read gene_list
-        functions.require_file(FileNames.GENE_LIST, "gene list")
-        genes = pd.read_csv(FileNames.GENE_LIST, sep="\t", dtype=str)
+        functions.require_file(File.GENE_LIST, "gene list")
+        genes = pd.read_csv(File.GENE_LIST, sep="\t", dtype=str)
         gene_list = genes[[ColumnNames.GENE, GeneColumns.ENSEMBL_ID]]
         # read vep_csq file
         functions.require_file(
-            FileNames.VEP_CSQ,
+            File.VEP_CSQ,
             "VEP consequence file",
             "run vep_extract.sh on Snellius and copy it here",
         )
-        log_info(f"Reading VEP consequences from {FileNames.VEP_CSQ}")
-        vep_csq = pd.read_csv(FileNames.VEP_CSQ, sep="\t", dtype=str, na_values=["."])
+        log_info(f"Reading VEP consequences from {File.VEP_CSQ}")
+        vep_csq = pd.read_csv(File.VEP_CSQ, sep="\t", dtype=str, na_values=["."])
         log_info(f"Read {len(vep_csq)} variant x transcript rows")
         ptv_variants = filter_ptv(vep_csq, gene_list)
         # writeannotated PTV
-        FileNames.PTV_VARIANTS.parent.mkdir(parents=True, exist_ok=True)
-        functions.write_table_atomic(ptv_variants, FileNames.PTV_VARIANTS)
+        File.PTV_VARIANTS.parent.mkdir(parents=True, exist_ok=True)
+        functions.write_table_atomic(ptv_variants, File.PTV_VARIANTS)
         log_info(
-            f"Wrote {len(ptv_variants)} PTVs to {FileNames.PTV_VARIANTS}"
+            f"Wrote {len(ptv_variants)} PTVs to {File.PTV_VARIANTS}"
         )

@@ -51,15 +51,15 @@ from matplotlib.ticker import MaxNLocator
 from project_constants import (
         Burden,
         Const,
+        Dir,
         FigureColumns as FCols,
         FigureNames as FigNames,
         FigureStyle as FStyle,
-        FileNames,
+        File,
         HarmonisedColumns,
         MarvelColumns,
         MetaColumns,
         MetaLevel,
-        Paths,
         VariantListColumns,
         )
 
@@ -266,9 +266,9 @@ def burden_path(ancestry: str, label: str, extra: str = '') -> Path:
     Returns
     -------
     path : `Path`
-        In `Paths.OUTPUT`.
+        In `Dir.OUTPUT`.
     """
-    return Paths.OUTPUT / FileNames.BURDEN_TEMPLATE.format(
+    return Dir.OUTPUT / File.BURDEN.format(
         ancestry = ancestry, suffix = f'_{label}{extra}'
     )
 
@@ -414,17 +414,17 @@ def study_names() -> dict[str, str]:
     -------
     names : `dict[str, str]`
         Accession -> name: ``'Thomassen ε4/ε4'`` from
-        `FileNames.APOE_STRATA`, `FINNGEN_NAME` for every phenocode in
-        `FileNames.FINNGEN_MANIFEST`. UKB accessions are not listed
+        `File.APOE_STRATA`, `FINNGEN_NAME` for every phenocode in
+        `File.FINNGEN_MANIFEST`. UKB accessions are not listed
         (`UKB_PREFIX`).
     """
     names: dict[str, str] = {}
-    if FileNames.FINNGEN_MANIFEST.exists():
-        manifest = pd.read_csv(FileNames.FINNGEN_MANIFEST, sep = '\t',
+    if File.FINNGEN_MANIFEST.exists():
+        manifest = pd.read_csv(File.FINNGEN_MANIFEST, sep = '\t',
                                usecols = ['phenocode'])
         names.update(dict.fromkeys(manifest['phenocode'], FINNGEN_NAME))
-    if FileNames.APOE_STRATA.exists():
-        strata = pd.read_csv(FileNames.APOE_STRATA, sep = '\t')
+    if File.APOE_STRATA.exists():
+        strata = pd.read_csv(File.APOE_STRATA, sep = '\t')
         for _, row in strata.iterrows():
             stratum = FigNames.STRATA.get(row[MetaColumns.APOE_STRATUM],
                                         row[MetaColumns.APOE_STRATUM])
@@ -464,7 +464,7 @@ def source_names() -> dict[str, str]:
     -------
     names : `dict[str, str]`
         Accession -> name: the capitalised `study_group` of
-        `FileNames.APOE_STRATA` (e.g. all Thomassen strata ->
+        `File.APOE_STRATA` (e.g. all Thomassen strata ->
         ``'Thomassen'``), `FINNGEN_NAME` for every FinnGen phenocode. UKB
         accessions are named in `study_name`.
     """
@@ -473,8 +473,8 @@ def source_names() -> dict[str, str]:
         for accession, name in study_names().items()
         if name == FINNGEN_NAME
     }
-    if FileNames.APOE_STRATA.exists():
-        strata = pd.read_csv(FileNames.APOE_STRATA, sep = '\t')
+    if File.APOE_STRATA.exists():
+        strata = pd.read_csv(File.APOE_STRATA, sep = '\t')
         names.update(zip(
             strata[HarmonisedColumns.STUDY_ACCESSION],
             strata[MetaColumns.STUDY_GROUP].astype(str).str.capitalize(),
@@ -539,10 +539,10 @@ def _ukb_counts() -> dict[tuple[str, str], tuple[float, float, float]]:
     -------
     counts : `dict[tuple[str, str], tuple[float, float, float]]`
         (study accession, marvel `Exposure`) -> (exposed, cases, samples)
-        from `FileNames.MATCHED_BURDEN`; empty (logged) when the file does
+        from `File.MATCHED_BURDEN`; empty (logged) when the file does
         not exist. Read once.
     """
-    path = FileNames.MATCHED_BURDEN
+    path = File.MATCHED_BURDEN
     if not path.exists():
         LOGGER.info(f'{path} not found: no carrier counts')
         return {}
@@ -573,10 +573,10 @@ def _exposure_sites() -> dict[str, str]:
     -------
     sites : `dict[str, str]`
         Exposure (``<GENE>_<mask>``) -> its sites joined by ``;``; empty
-        (logged) when `FileNames.BURDEN_EXPOSURE_SUMMARY` does not exist.
+        (logged) when `File.BURDEN_SUMMARY` does not exist.
         Read once.
     """
-    path = FileNames.BURDEN_EXPOSURE_SUMMARY
+    path = File.BURDEN_SUMMARY
     if not path.exists():
         LOGGER.info(f'{path} not found: fallback masks not recognised')
         return {}
@@ -636,7 +636,7 @@ def add_carrier_text(data: pd.DataFrame, study_col: str,
         Copy with `FigureColumns.CARRIER_TEXT`, e.g. ``'833 / 67,249'``:
         the carriers and all cases (binary outcomes) or all samples with a
         measurement (lipids) of the UKB analysis, from
-        `FileNames.MATCHED_BURDEN`. Empty for rows of other studies,
+        `File.MATCHED_BURDEN`. Empty for rows of other studies,
         several studies, or without counts.
     """
     counts = _ukb_counts()
@@ -1192,7 +1192,7 @@ def save(fig: plt.Figure, stem: Path) -> None:
     """Save a figure as PDF, written then moved into place.
 
     Main-analysis figures (`is_main_figure`) are written to the directory
-    of `stem`, all others to its `Paths.FIGURES_SENSITIVITY` subfolder.
+    of `stem`, all others to its `Dir.SENSITIVITY` subfolder.
 
     Parameters
     ----------
@@ -1206,7 +1206,7 @@ def save(fig: plt.Figure, stem: Path) -> None:
     `None`
     """
     if not is_main_figure(stem.name):
-        stem = stem.parent / Paths.FIGURES_SENSITIVITY / stem.name
+        stem = stem.parent / Dir.SENSITIVITY / stem.name
     stem.parent.mkdir(parents = True, exist_ok = True)
     path = stem.with_name(f'{stem.name}.pdf')
     tmp = path.with_name(f'{path.name}.tmp')

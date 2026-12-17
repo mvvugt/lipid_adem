@@ -20,11 +20,11 @@ exposure: a sample is 1 when it carries any of the mask's sites.
   `matched_variants.tsv.gz`; written to their own list and tested
   against that outcome only.
 
-`--mask-lists` writes `FileNames.BURDEN_MASK_VARIANTS_TEMPLATE` (main and
+`--mask-lists` writes `File.MASK_VARIANTS` (main and
 fallback; sites only, committed). `--summary` writes
-`FileNames.BURDEN_EXPOSURE_SUMMARY`: per mask the listed and the read
+`File.BURDEN_SUMMARY`: per mask the listed and the read
 sites, carriers and missing calls of the `Burden.SUMMARY_SUBSET` burden
-runs (`Paths.MARVEL_RUN`; read by meta_analysis.py and figure_utils.py).
+runs (`Dir.MARVEL_RUN`; read by meta_analysis.py and figure_utils.py).
 
 Requires log_tools installed (pip install log_tools) for RUN_LOG.md
 logging. Does not import `functions` (biomed_api is not needed here).
@@ -53,11 +53,11 @@ from project_constants import (
     ClinVarDirection,
     ColumnNames,
     Const,
-    FileNames,
+    Dir,
+    File,
     HarmonisedColumns,
     MarvelCompareColumns,
     MarvelRun,
-    Paths,
     RunlogOrder,
     VariantListColumns,
     VariantSource,
@@ -385,7 +385,7 @@ def write_mask_lists(
     matched: Path,
     prefer_studies: list[str] | None = None,
     exclude: Path | None = None,
-    template: Path = FileNames.BURDEN_MASK_VARIANTS_TEMPLATE,
+    template: Path = File.MASK_VARIANTS,
 ) -> None:
     """Write the main and `_fb` mask lists for new marvel.
 
@@ -404,8 +404,8 @@ def write_mask_lists(
         `read_exclude_sites` file: sites left out of every mask (e.g.
         indels that marvel matches as swapped to a different indel).
     template : `Path`, optional
-        Output path with ``{suffix}`` (`FileNames.
-        BURDEN_MASK_VARIANTS_TEMPLATE`).
+        Output path with ``{suffix}`` (`File.
+        MASK_VARIANTS`).
 
     Returns
     -------
@@ -450,7 +450,7 @@ def summary_prefixes(
     Parameters
     ----------
     runs : `Path`
-        `FileNames.MARVEL_RUNS` (create_config.py).
+        `File.MARVEL_RUNS` (create_config.py).
     subset : `str`, optional, default: `Burden.SUMMARY_SUBSET`
         UKB subset whose runs are summarised.
 
@@ -657,10 +657,10 @@ def mask_summary(
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def write_summary(
-    runs: Path = FileNames.MARVEL_RUNS,
-    run_dir: Path = Paths.MARVEL_RUN,
-    template: Path = FileNames.BURDEN_MASK_VARIANTS_TEMPLATE,
-    summary_path: Path = FileNames.BURDEN_EXPOSURE_SUMMARY,
+    runs: Path = File.MARVEL_RUNS,
+    run_dir: Path = Dir.MARVEL_RUN,
+    template: Path = File.MASK_VARIANTS,
+    summary_path: Path = File.BURDEN_SUMMARY,
     chunksize: int = Burden.SUMMARY_CHUNK_ROWS,
 ) -> None:
     """Write the burden summary from the main and `_fb` marvel runs.
@@ -671,15 +671,15 @@ def write_summary(
 
     Parameters
     ----------
-    runs : `Path`, optional, default: `FileNames.MARVEL_RUNS`
+    runs : `Path`, optional, default: `File.MARVEL_RUNS`
         Run table, for the two prefixes (`summary_prefixes`).
-    run_dir : `Path`, optional, default: `Paths.MARVEL_RUN`
+    run_dir : `Path`, optional, default: `Dir.MARVEL_RUN`
         Directory with the ``<prefix>.<suffix>`` aggregate outputs.
     template : `Path`, optional
-        Mask lists with ``{suffix}`` (`FileNames.
-        BURDEN_MASK_VARIANTS_TEMPLATE`).
+        Mask lists with ``{suffix}`` (`File.
+        MASK_VARIANTS`).
     summary_path : `Path`, optional
-        Output (`FileNames.BURDEN_EXPOSURE_SUMMARY`).
+        Output (`File.BURDEN_SUMMARY`).
     chunksize : `int`, optional, default: `Burden.SUMMARY_CHUNK_ROWS`
         Rows per chunk of the exposure tables.
 
@@ -737,13 +737,13 @@ def _init_cmd_args() -> argparse.ArgumentParser:
         "--mask-lists",
         action="store_true",
         help="write the mask lists "
-        f"({FileNames.BURDEN_MASK_VARIANTS_TEMPLATE}, main and fallback)",
+        f"({File.MASK_VARIANTS}, main and fallback)",
     )
     mode.add_argument(
         "--summary",
         action="store_true",
         help="write the summary of the burden runs "
-        f"({FileNames.BURDEN_EXPOSURE_SUMMARY})",
+        f"({File.BURDEN_SUMMARY})",
     )
     parser.add_argument(
         "--genes",
@@ -756,13 +756,13 @@ def _init_cmd_args() -> argparse.ArgumentParser:
     parser.add_argument(
         "--variants",
         type=Path,
-        default=FileNames.LIPID_VARIANTS,
+        default=File.LIPID_VARIANTS,
         help="with --mask-lists: variant list (default: %(default)s)",
     )
     parser.add_argument(
         "--matched",
         type=Path,
-        default=FileNames.MATCHED_VARIANTS,
+        default=File.MATCHED_VARIANTS,
         help="with --mask-lists: matched variants, for the preferred "
         "studies' sites (default: %(default)s)",
     )
@@ -782,7 +782,7 @@ def _init_cmd_args() -> argparse.ArgumentParser:
     parser.add_argument(
         "--run-dir",
         type=Path,
-        default=Paths.MARVEL_RUN,
+        default=Dir.MARVEL_RUN,
         help="with --summary: directory of the marvel run outputs "
         "(default: %(default)s)",
     )
@@ -799,7 +799,7 @@ def default_genes(variants: Path) -> list[str]:
     ----------
     variants : `Path`
         Variant list with a `ColumnNames.GENE` column
-        (`FileNames.LIPID_VARIANTS`).
+        (`File.LIPID_VARIANTS`).
 
     Returns
     -------
@@ -843,7 +843,7 @@ def main() -> None:
     parser = _init_cmd_args()
     args = _parse_cmd_args(parser)
 
-    with runlog_setup(root=Paths.HERE, order=RunlogOrder.BURDEN_EXPOSURE):
+    with runlog_setup(root=Dir.HERE, order=RunlogOrder.BURDEN_EXPOSURE):
         if args.summary:
             write_summary(run_dir=args.run_dir)
             return

@@ -13,7 +13,7 @@ Subcommands:
   (``data/raw/selected_variants.tsv``, source ``SelectedGoF``) to the
   var_annot output; rerunning replaces them (same bytes).
 
-Default paths are in project_constants.py (``FileNames``, ``Resources``).
+Default paths are in project_constants.py (``File``, ``Res``).
 
 Adapted from rv_gen. Exit codes: 0 ok; 1 input or config error.
 """
@@ -38,7 +38,7 @@ import pandas as pd
 from log_tools.emitter import log_error, log_info
 
 from annotation_constants import AnnotationSettings
-from project_constants import FileNames, Paths
+from project_constants import Dir, File
 
 try:  # only the config subcommand needs var_annot
     from var_annot.config import write_config
@@ -139,16 +139,16 @@ def under_root(path: Path, root: Path) -> Path:
     Parameters
     ----------
     path : `pathlib.Path`
-        A `FileNames` path, below `Paths.HERE`.
+        A `File` path, below `Dir.HERE`.
     root : `pathlib.Path`
         Project root to use instead (not resolved).
 
     Returns
     -------
     path : `pathlib.Path`
-        `path` relative to `Paths.HERE`, joined to `root`.
+        `path` relative to `Dir.HERE`, joined to `root`.
     """
-    return root / path.relative_to(Paths.HERE)
+    return root / path.relative_to(Dir.HERE)
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -392,10 +392,10 @@ def _init_cmd_args() -> argparse.ArgumentParser:
                           help="Project root (default file locations).")
     selected.add_argument(
         "--variants", type=Path, default=None,
-        help="var_annot output (default: FileNames.ANNOTATED_VARIANTS).")
+        help="var_annot output (default: File.ANNOTATED).")
     selected.add_argument(
         "--select", type=Path, default=None,
-        help="Selected sites (default: FileNames.SELECTED_VARIANTS).")
+        help="Selected sites (default: File.SELECTED_VARIANTS).")
     return parser
 
 
@@ -434,9 +434,9 @@ def main(argv: list[str] | None = None) -> int:
             gzip_file(args.src, args.dest)
         elif args.command == "select":
             variants = args.variants or under_root(
-                FileNames.ANNOTATED_VARIANTS, args.root)
+                File.ANNOTATED, args.root)
             n_rows = add_selected(variants, args.select or under_root(
-                FileNames.SELECTED_VARIANTS, args.root))
+                File.SELECTED_VARIANTS, args.root))
             log_info(f"select: {n_rows} rows appended to {variants}")
         else:
             _write_config(args)
