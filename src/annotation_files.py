@@ -4,11 +4,12 @@ File handling for annotate_variants.sh.
 
 Subcommands:
 
+- ``gene-list``: write the gene list without `Const.EXCLUDED_GENES`.
 - ``genes``: print the panel's unique genes, one per line.
 - ``gzip``: gzip a file deterministically, stage-then-move.
-- ``config``: write the var_annot config from `AnnotationSettings`:
-  ClinVar, plus VEP (PTV), AM and GoF when given (these need
-  ``--reference``). Paths inside the root are written relative to it.
+- ``config``: write the var_annot config from `AnnotationSettings`, with
+  the sources that are given (VEP, AM and GoF need ``--reference``).
+  Paths inside the root are written relative to it.
 - ``select``: append the hand-picked GoF sites
   (``data/raw/selected_variants.tsv``, source ``SelectedGoF``) to the
   var_annot output; rerunning replaces them (same bytes).
@@ -31,6 +32,7 @@ import os
 import shutil
 import sys
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -100,6 +102,50 @@ def panel_genes(panel: Path) -> list[str]:
     if not genes:
         raise InputError(f"{panel}: no genes")
     return genes
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+def write_gene_list(
+    panel: Path, dest: Path, exclude: Sequence[str],
+) -> int:
+    """Write the gene list without some genes, stage-then-move.
+
+    Parameters
+    ----------
+    panel : `pathlib.Path`
+        Gene list TSV; not changed.
+    dest : `pathlib.Path`
+        Gene list to write (plain TSV, all columns); parent created if
+        needed.
+    exclude : `Sequence` [`str`]
+        Genes to leave out; a gene that is not in the list is ignored.
+
+    Returns
+    -------
+    n_rows : `int`
+        Number of rows left out.
+
+    Raises
+    ------
+    InputError
+        If no gene is left.
+    """
+    table = _read_tsv(panel)
+    kept = table[~table[GENE_COL].isin(exclude)]
+    if kept.empty:
+        raise InputError(f"{panel}: no genes left without the excluded ones")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    handle, temp = tempfile.mkstemp(dir=dest.parent, prefix=f".{dest.name}_")
+    os.close(handle)
+    try:
+        kept.to_csv(temp, sep="\t", index=False, quoting=csv.QUOTE_NONE,
+                    lineterminator="\n")
+        # mkstemp makes a file that only the owner can read
+        os.chmod(temp, 0o644)
+        os.replace(temp, dest)
+    finally:
+        Path(temp).unlink(missing_ok=True)
+    return len(table) - len(kept)
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -179,8 +225,8 @@ def project_path(path: Path, root: Path) -> str:
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def annotation_config(
-    *, root: Path, config: Path, genes: Path, clinvar: Path, output: Path,
-    extra: ExtraSources | None = None,
+    *, root: Path, config: Path, genes: Path, output: Path,
+    clinvar: Path | None = None, extra: ExtraSources | None = None,
 ) -> dict[str, Any]:
     """Return the var_annot config as plain data.
 
@@ -192,10 +238,10 @@ def annotation_config(
         Where the TOML goes: ``[project] root`` is relative to its dir.
     genes : `pathlib.Path`
         Gene panel TSV (var_annot gene list).
-    clinvar : `pathlib.Path`
-        ClinVar export (clinvar-filter).
     output : `pathlib.Path`
         var_annot main output (``.tsv.gz``); side files go next to it.
+    clinvar : `pathlib.Path` or `None`, optional, default: `None`
+        ClinVar export (clinvar-filter); `None` leaves ClinVar out.
     extra : `ExtraSources` or `None`, optional, default: `None`
         VEP/AM/GoF files to add as sources, and the reference FASTA they
         need (sets ``normalise = true``).
@@ -208,19 +254,10 @@ def annotation_config(
     Raises
     ------
     InputError
-        If a VEP/AM/GoF file is given without a reference.
+        If there is no source, or a VEP/AM/GoF file is given without a
+        reference.
     """
     settings = AnnotationSettings
-    clinvar_source = {
-        "path": project_path(clinvar, root),
-        "classification_column": settings.CLASSIFICATION_COLUMN,
-        "pathogenic_classifications": list(settings.PATHOGENIC_CLASSIFICATIONS),
-        "exclude_aggregate_classifications": list(
-            settings.EXCLUDE_AGGREGATE_CLASSIFICATIONS),
-        "restrict_to_gene_list": settings.RESTRICT_TO_GENE_LIST,
-        "min_review_stars": settings.MIN_REVIEW_STARS,
-        "scope": {"review_status": {"core": settings.REVIEW_STATUS_CORE}},
-    }
     project: dict[str, Any] = {
         "label": settings.LABEL,
         "root": Path(
@@ -230,7 +267,19 @@ def annotation_config(
         "output": project_path(output, root),
         "flank_bp": Const.GENE_FLANK,
     }
-    sources: dict[str, Any] = {"clinvar": clinvar_source}
+    sources: dict[str, Any] = {}
+    if clinvar is not None:
+        sources["clinvar"] = {
+            "path": project_path(clinvar, root),
+            "classification_column": settings.CLASSIFICATION_COLUMN,
+            "pathogenic_classifications": list(
+                settings.PATHOGENIC_CLASSIFICATIONS),
+            "exclude_aggregate_classifications": list(
+                settings.EXCLUDE_AGGREGATE_CLASSIFICATIONS),
+            "restrict_to_gene_list": settings.RESTRICT_TO_GENE_LIST,
+            "min_review_stars": settings.MIN_REVIEW_STARS,
+            "scope": {"review_status": {"core": settings.REVIEW_STATUS_CORE}},
+        }
     extra = extra or ExtraSources()
     if extra.vep is not None:
         sources["vep"] = {
@@ -250,7 +299,9 @@ def annotation_config(
         }
     if extra.gof is not None:
         sources["gof"] = {"path": str(extra.gof.resolve())}
-    if len(sources) > 1:
+    if not sources:
+        raise InputError("no source given")
+    if list(sources) != ["clinvar"]:
         if extra.reference is None:
             raise InputError(
                 "VEP/AM/GoF sources need a reference FASTA (--reference) "
@@ -367,6 +418,11 @@ def _init_cmd_args() -> argparse.ArgumentParser:
         epilog="Exit codes: 0 ok, 1 input or config error.",
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    subset = commands.add_parser(
+        "gene-list", help="Write the gene list without the excluded genes.")
+    subset.add_argument("--panel", type=Path, required=True, help="Gene list.")
+    subset.add_argument(
+        "--dest", type=Path, required=True, help="TSV to write.")
     genes = commands.add_parser("genes", help="Print the panel's genes.")
     genes.add_argument("--panel", type=Path, required=True, help="Panel TSV.")
     gz = commands.add_parser("gzip", help="Gzip a file deterministically.")
@@ -377,11 +433,11 @@ def _init_cmd_args() -> argparse.ArgumentParser:
         ("out", "TOML to write (replaced if it exists)."),
         ("root", "Project root."),
         ("genes", "Gene panel TSV."),
-        ("clinvar", "ClinVar export."),
         ("output", "var_annot main output (.tsv.gz)."),
     ):
         config.add_argument(f"--{name}", type=Path, required=True, help=what)
     for name, what in (
+        ("clinvar", "ClinVar export (adds the ClinVar source)."),
         ("vep", "VEP gene consequence TSV (adds the PTV source)."),
         ("am", "AlphaMissense TSV (adds the AM source)."),
         ("gof", "GoFCards TSV (adds the GoF source)."),
@@ -430,10 +486,15 @@ def main(argv: list[str] | None = None) -> int:
     """Run the CLI; return the exit code."""
     args = _parse_cmd_args(_init_cmd_args(), argv)
     try:
-        if args.command in ("genes", "config"):
+        if args.command in ("gene-list", "genes", "config"):
             check_gene_list(
-                args.panel if args.command == "genes" else args.genes)
-        if args.command == "genes":
+                args.genes if args.command == "config" else args.panel)
+        if args.command == "gene-list":
+            n_rows = write_gene_list(
+                args.panel, args.dest, Const.EXCLUDED_GENES)
+            log_info(f"gene list: {n_rows} rows left out "
+                     f"({', '.join(Const.EXCLUDED_GENES)}) -> {args.dest}")
+        elif args.command == "genes":
             print("\n".join(panel_genes(args.panel)))
         elif args.command == "gzip":
             gzip_file(args.src, args.dest)

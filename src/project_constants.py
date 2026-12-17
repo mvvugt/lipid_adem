@@ -116,7 +116,8 @@ class Const:
     GENE_FLANK: int = 10_000
     # continuous outcomes (linear effects, not log-OR)
     LIPID_OUTCOMES: tuple[str, ...] = ("ldl_c", "apob", "hdl_c", "apoa", "tg")
-    # genes dropped from meta-analysis and figures (APOE: tables pre-2026-10-08)
+    # genes dropped from annotation, meta-analysis and figures (APOE: tables
+    # pre-2026-10-08)
     EXCLUDED_GENES: tuple[str, ...] = ("APOE",)
 
 
@@ -1373,6 +1374,10 @@ class File:
     ANNOTATED: Path = (
         Dir.PROC / "lipid_varannot_variants.tsv.gz"
     )
+    # `GENE_LIST` without `Const.EXCLUDED_GENES` (annotate_variants.sh)
+    ANNOT_GENES: Path = Dir.PROC / "lipid_varannot_variants_genes.tsv"
+    # gnomAD frequencies of the `ANNOTATED` variants
+    GNOMAD: Path = Dir.PROC / "lipid_gnomad_frequencies.tsv.gz"
     # AoU concept search terms and reviewed definitions (aou_phenotypes.sh)
     AOU_CONCEPTS: Path = Dir.HERE / "config" / "aou_concepts_spec.tsv"
     AOU_DEFS: Path = (

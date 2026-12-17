@@ -43,6 +43,7 @@ class AnnotationSettings:
         "Likely benign",
         "Benign",
         "Benign/Likely benign",
+        "Conflicting classifications of pathogenicity",
     )
     # 0 keeps every review status; stricter cuts are in the scope table
     MIN_REVIEW_STARS: int = 0

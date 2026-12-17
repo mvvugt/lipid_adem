@@ -180,10 +180,7 @@ submit_marvel_runs() {
 
 # [snellius] annotate variants for full project; clinvar and vep are skipped
 # when their output exists (-f to redo), select adds the SelectedGoF sites
-"${ROOT}"/src/annotate_variants.sh                                             \
-    -s clinvar,vep,annotate,select                                             \
-    -r "${ROOT}"                                                               \
-    --env var_annot -v
+"${ROOT}"/src/annotate_variants.sh -v clinvar vep annotate select
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -226,11 +223,7 @@ run_mamba biomed-api "${ROOT}"/src/create_config.py
 
 # gnomAD frequencies of all annotated variants (needs internet)
 RUNLOG_LOG_FILE="${DIR_LOGS}"/annotation_log.md                                \
-    mamba run -n var_annot                                                     \
-    "${ROOT}"/src/gnomad_frequencies.py                                        \
-    --variants "${FILE_ANNOTATED}"                                             \
-    --output "${DIR_PROC}"/lipid_gnomad_frequencies.tsv.gz                     \
-    --retries 10
+    "${ROOT}"/src/annotate_variants.sh gnomad
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
