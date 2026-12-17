@@ -415,11 +415,18 @@ for variant_set in "${VARIANT_SETS[@]}"; do
         --label "pooled_eur_${variant_set}" --ukb-burden
 done
 
-# [snellius] CETP GoF variants one by one; flipped as GoF (lower function)
+# [snellius] CETP GoF variants one by one; flipped as GoF (lower function);
+# variant priority as above: Thomassen holds UKB and FinnGen. The MULTI run
+# also sees the EUR runs, so both UKB groups are fallback there
 for ancestry in EUR MULTI; do
+    FALLBACK_GROUPS=("${UKB_EUR_GROUPS[@]}" "${FINNGEN_STUDIES[@]}")
+    if [[ "${ancestry}" == MULTI ]]; then
+        FALLBACK_GROUPS+=("${UKB_EUR_GROUPS[@]/_EUR_/_MULTI_}")
+    fi
     run_mamba biomed-api "${ROOT}"/src/meta_analysis.py \
         --ancestry "${ancestry}" --variant-sources SelectedGoF --stratified \
         --label "selected_gof_${ancestry,,}" --no-gene-burden \
+        --prefer-groups thomassen --fallback-groups "${FALLBACK_GROUPS[@]}" \
         --require-expected-scale
 done
 

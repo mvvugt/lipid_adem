@@ -10,7 +10,9 @@ written effect is in the therapeutic direction (`therapy_direction`
 column). Each run pools the rows of one ancestry group (`--ancestry`,
 default `MetaColumns.DEFAULT_ANCESTRY`; ``MULTI`` pools every ancestry
 together) per variant and outcome
-(`MetaColumns.KEYS`), after keeping one estimate per study, dropping
+(`MetaColumns.KEYS`), after keeping one estimate per study (its result
+pooled over ancestries or those per ancestry, never both, see
+`study_overlap.py`), dropping
 estimates copied under another accession, and dropping
 effect-allele-only matches whose tested alt is unknown.
 
@@ -49,6 +51,7 @@ from log_tools.emitter import log_info, log_stage, log_warn
 from log_tools.setup import runlog_setup
 
 import functions
+import study_overlap
 from project_constants import (
     Ancestry,
     Apoe,
@@ -1079,12 +1082,12 @@ def gene_burden(
     gene_keys = [gene, *(key for key in keys if key != site)]
     study_keys = [*gene_keys, study]
     if ukb is not None:
-        # per gene, outcome and study, so a gene without a UKB burden
-        # keeps its UKB per-variant rows
-        triple = [gene, HarmonisedColumns.OUTCOME, study]
-        has_burden = set(map(tuple, ukb[triple].to_numpy()))
+        # per gene and study family (so not MULTI burden + EUR variants);
+        # a gene without a UKB burden keeps its UKB per-variant rows
+        unit = [*gene_keys, MetaColumns.STUDY_FAMILY]
+        has_burden = set(map(tuple, ukb[unit].to_numpy()))
         is_ukb = pd.Series(
-            [key in has_burden for key in map(tuple, rows[triple].to_numpy())],
+            [key in has_burden for key in map(tuple, rows[unit].to_numpy())],
             index=rows.index,
             dtype=bool,
         )
@@ -1278,7 +1281,7 @@ def load_ukb_burden(
         mask and its fallback form):
         `OUT_GENE`, `OUTCOME`, `ANCESTRY_GROUP`, `STUDY_ACCESSION`,
         `_MASK_KEY`, `BETA_ORIENTED`, `SE_USED`, `N_VARIANTS`,
-        `VARIANTS`, `TRAIT_LABEL`.
+        `VARIANTS`, `TRAIT_LABEL`, `STUDY_ANCESTRY`.
 
     Raises
     ------
@@ -1309,6 +1312,7 @@ def load_ukb_burden(
     if outcomes is not None:
         keep &= table[HarmonisedColumns.OUTCOME].isin(outcomes)
     ukb = table.loc[keep].copy()
+    ukb[MetaColumns.STUDY_ANCESTRY] = ukb[ancestry_col]
     if ancestry == Ancestry.MULTI:
         ukb[ancestry_col] = Ancestry.MULTI
     beta = pd.to_numeric(ukb[HarmonisedColumns.BETA], errors="coerce")
@@ -1351,7 +1355,7 @@ def load_ukb_burden(
     columns = [
         *keys, MetaColumns.BETA_ORIENTED, MetaColumns.SE_USED,
         MetaColumns.N_VARIANTS, MetaColumns.VARIANTS,
-        HarmonisedColumns.TRAIT_LABEL,
+        HarmonisedColumns.TRAIT_LABEL, MetaColumns.STUDY_ANCESTRY,
     ]
     ukb = ukb[columns].reset_index(drop=True)
     log_info(
@@ -1468,7 +1472,9 @@ def meta_analysis(
     ancestry : `str`
         An `Ancestry` code; only rows with this `ancestry_group` are
         pooled. ``MULTI`` pools every row, whatever its ancestry (after
-        the study/outcome filters, relabelled ``MULTI``).
+        the study/outcome filters, relabelled ``MULTI``); a study with a
+        pooled and per-ancestry results is counted once, pooled first
+        (`study_overlap.keep_one_form`).
     studies : `list[str]` or `None`, optional, default: `None`
         Study accessions to keep; `None` keeps all.
     outcomes : `list[str]` or `None`, optional, default: `None`
@@ -1541,7 +1547,7 @@ def meta_analysis(
 
     log_stage("apoe_strata")
     strata = load_apoe_strata()
-    rows = _add_apoe_strata(rows, strata)
+    rows = study_overlap.add_study_family(_add_apoe_strata(rows, strata))
     if prefer_groups and not rows.empty:
         log_stage("choose_groups")
         rows = choose_groups(rows, prefer_groups, fallback_groups or [])
@@ -1551,9 +1557,13 @@ def meta_analysis(
     ukb: pd.DataFrame | None = None
     if ukb_burden:
         log_stage("ukb_burden")
-        loaded = _add_apoe_strata(
-            load_ukb_burden(ancestry, studies, outcomes, variant_sources),
-            strata,
+        loaded = study_overlap.add_study_family(
+            _add_apoe_strata(
+                load_ukb_burden(
+                    ancestry, studies, outcomes, variant_sources
+                ),
+                strata,
+            )
         )
         ukb = ukb_burden_rows(
             loaded, rows, variant_sources, prefer_groups, fallback_groups,
@@ -1648,15 +1658,14 @@ def _prepare_rows(
         matched, HarmonisedColumns.STUDY_ACCESSION, studies
     )
     matched = _keep_values(matched, HarmonisedColumns.OUTCOME, outcomes)
+    matched[MetaColumns.STUDY_ANCESTRY] = matched[ancestry_col]
     if pool_all:
         # one ancestry_group so every study is pooled together
         kept = matched[ancestry_col].value_counts()
         log_info(
             f"MULTI: {len(matched)} rows pooled across ancestries ("
             + ", ".join(f"{code}={n}" for code, n in sorted(kept.items()))
-            + f"), relabelled {Ancestry.MULTI}; a study reported both per "
-            "ancestry and combined is counted twice unless --studies "
-            "excludes one"
+            + f"), relabelled {Ancestry.MULTI}"
         )
         matched[ancestry_col] = Ancestry.MULTI
     log_stage("effect_scale")
@@ -1704,6 +1713,7 @@ def _empty_rows(keys: list[str]) -> pd.DataFrame:
         MetaColumns.SE_USED, HarmonisedColumns.TRAIT_LABEL,
         VariantListColumns.OUT_SOURCE,
         VariantListColumns.OUT_CLINVAR_DIRECTION,
+        MetaColumns.STUDY_ANCESTRY,
     ]
     return pd.DataFrame(columns=list(dict.fromkeys(columns)))
 
@@ -1950,6 +1960,12 @@ def _analyse_and_write(
     -------
     `None`
     """
+    if ukb is not None:
+        gene_unit = [
+            VariantListColumns.OUT_GENE,
+            *(key for key in keys if key != MetaColumns.VARIANT_SITE),
+        ]
+        ukb = study_overlap.keep_one_form(ukb, gene_unit, ancestry)
     if rows.empty:
         if ukb is None:
             log_warn(f"no rows for {suffix or 'the run'}; no output written")
@@ -1970,6 +1986,9 @@ def _analyse_and_write(
     n_before = len(rows)
     rows = dedupe(rows, keys)
     log_info(f"{n_before - len(rows)} duplicate rows removed")
+    log_stage("count_studies_once")
+    rows = study_overlap.keep_one_form(rows, keys, ancestry)
+    study_overlap.warn_shared_cohorts(rows)
     rows, copies = drop_copies(rows, keys)
     log_info(f"{len(copies)} estimates removed as copies of another study")
     pairs = copies.groupby(

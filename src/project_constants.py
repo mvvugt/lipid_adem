@@ -158,6 +158,8 @@ class Gwas:
         "ukb": frozenset({"ukb", "ukbb", "uk biobank"}),
         "aou": frozenset({"aou", "all of us", "allofus"}),
     }
+    # `cohort` values (lower case) that name no cohort
+    UNNAMED_COHORTS: frozenset[str] = frozenset({"", "multiple", "nr", "other"})
     # cohorts excluded from catalog studies for every outcome
     EXCLUDED_COHORTS: frozenset[str] = frozenset({"ukb", "aou"})
     # catalog reason prefix of a cohort-overlap exclusion, + cohort key
@@ -1015,9 +1017,16 @@ class MetaColumns:
     # the group of studies (strata + unstratified run) it belongs to
     APOE_STRATUM: str = "apoe_stratum"
     STUDY_GROUP: str = "study_group"
-    # columns pooled over; every run is restricted to one `Ancestry` code
-    # (`--ancestry`), so one study's pooled and per-ancestry analyses are
-    # never pooled together
+    # the study's own `Ancestry` code (ANCESTRY_GROUP is the run's)
+    STUDY_ANCESTRY: str = "study_ancestry"
+    # see `study_overlap.py`: accessions of one study (pooled and per
+    # ancestry), which of these forms a row is, and its cohorts
+    STUDY_FAMILY: str = "study_family"
+    STUDY_FORM: str = "study_form"
+    STUDY_COHORTS: str = "study_cohorts"
+    # columns pooled over; every run is one `Ancestry` code (`--ancestry`)
+    # and `study_overlap.keep_one_form` keeps a study's pooled or its
+    # per-ancestry results, never both
     KEYS: tuple[str, ...] = (
         VARIANT_SITE,
         HarmonisedColumns.OUTCOME,
@@ -1029,6 +1038,7 @@ class MetaColumns:
     # unique values joined with ";" per group in the output
     DESCRIBE_COLUMNS: tuple[str, ...] = (
         HarmonisedColumns.ANCESTRY_GROUP,
+        STUDY_ANCESTRY,
         VariantListColumns.OUT_GENE,
         VariantListColumns.OUT_SOURCE,
         VariantListColumns.OUT_TRI_CLASS,
