@@ -62,7 +62,7 @@ fi
 readonly ROOT="${PROJECT_ROOT}"
 readonly HELPER="${SRC_DIR}/annotation_files.py"
 IFS=',' read -r -a STEPS <<< "${FLAGS_steps}"
-readonly SOURCES=("${ANNOTATION_SOURCES[@]}")
+readonly SOURCES=("${SOURCES_EXTRACT[@]}")
 
 # RUN_LOG.md lives in the project root (also for the var-annot run)
 export RUNLOG_ROOT="${ROOT}"
@@ -120,6 +120,15 @@ for step in "${STEPS[@]}"; do
             ;;
     esac
 done
+for source in "${SOURCES[@]}"; do
+    case "${source}" in
+        clinvar|ptv|am|gof) ;;
+        *)
+            log_error "unknown source '${source}' in Sources.EXTRACT"
+            exit 1
+            ;;
+    esac
+done
 
 # defaults: project files and machine resources from the constants
 readonly GENES="${FILE_GENE_LIST}"
@@ -155,18 +164,24 @@ fi
 # annotate reads every selected source (unless made by an earlier step)
 if (( DO_ANNOTATE == 0 )); then
     if (( DO_CLINVAR != 0 )); then check_file_readable "${CLINVAR}"; fi
-    if has "${SOURCES[*]}" vep && (( DO_VEP != 0 )); then
+    if has "${SOURCES[*]}" ptv && (( DO_VEP != 0 )); then
         check_file_readable "${VEP}"
     fi
     if has "${SOURCES[*]}" am; then check_file_readable "${AM}"; fi
     if has "${SOURCES[*]}" gof; then check_file_readable "${GOF}"; fi
-    if [[ " ${SOURCES[*]} " =~ \ (vep|am|gof)\  ]]; then
+    if [[ " ${SOURCES[*]} " =~ \ (ptv|am|gof)\  ]]; then
         check_file_readable "${REFERENCE}"
     fi
 fi
 if (( DO_SELECT == 0 )); then
     check_file_readable "${FILE_SELECTED_VARIANTS}"
     if (( DO_ANNOTATE != 0 )); then check_file_readable "${OUTPUT}"; fi
+fi
+# check the gene list format and read its genes before any step starts (an
+# assignment, not `mapfile < <(...)`, which would hide a failure)
+if (( DO_CLINVAR == 0 || DO_VEP == 0 || DO_ANNOTATE == 0 )); then
+    GENE_LINES="$(in_env python3 "${HELPER}" genes --panel "${GENES}")"
+    mapfile -t GENE_NAMES <<< "${GENE_LINES}"
 fi
 log_info "root: ${ROOT}; steps: ${STEPS[*]}; sources: ${SOURCES[*]}"
 log_info "gene list: ${GENES}"
@@ -177,10 +192,9 @@ log_info "gene list: ${GENES}"
 
 if (( DO_CLINVAR == 0 )); then
     # gene list -> clinvar-filter -> gzipped export (moved in place)
-    mapfile -t genes < <(in_env python3 "${HELPER}" genes --panel "${GENES}")
-    log_info "clinvar: querying ${#genes[@]} genes"
+    log_info "clinvar: querying ${#GENE_NAMES[@]} genes"
     in_env clinvar-filter                                                      \
-        "${VCV_DB}" --rcv-db "${RCV_DB}" -g "${genes[@]}"                      \
+        "${VCV_DB}" --rcv-db "${RCV_DB}" -g "${GENE_NAMES[@]}"                 \
         -o "${WORKING_DIR}/clinvar.tsv" -vvv
     in_env python3 "${HELPER}" gzip --src "${WORKING_DIR}/clinvar.tsv"         \
         --dest "${CLINVAR}"
@@ -197,7 +211,8 @@ if (( DO_VEP == 0 )); then
     log_info "vep: submitting vep_extract.sh and waiting for it"
     sbatch --wait -o "${DIR_SRC_LOGS}/vep_extract_%j.log" "${VEP_EXTRACT}"     \
         -e "${FLAGS_env}" -g "${GENES}" -d "${VCF_DIR}"                        \
-        -p "${RES_VCF_PATTERN}" -o "$(dirname "${VEP}")"                       \
+        -p "${RES_VCF_PATTERN}" -f "${CONST_GENE_FLANK}"                       \
+        -o "$(dirname "${VEP}")"                                               \
         -n "$(basename "${VEP}")" -r "${ROOT}" ${VERBOSE_ARG:+"${VERBOSE_ARG}"}
     check_file_readable "${VEP}"
     log_info "vep: wrote ${VEP}"
@@ -208,9 +223,9 @@ fi
 # ANNOTATE
 
 if (( DO_ANNOTATE == 0 )); then
-    # optional sources: only those of ANNOTATION_SOURCES
+    # optional sources: only those of Sources.EXTRACT (ptv = --vep)
     extra=()
-    if has "${SOURCES[*]}" vep; then extra+=(--vep "${VEP}"); fi
+    if has "${SOURCES[*]}" ptv; then extra+=(--vep "${VEP}"); fi
     if has "${SOURCES[*]}" am; then extra+=(--am "${AM}"); fi
     if has "${SOURCES[*]}" gof; then extra+=(--gof "${GOF}"); fi
     if (( ${#extra[@]} > 0 )); then extra+=(--reference "${REFERENCE}"); fi

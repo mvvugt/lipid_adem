@@ -72,10 +72,16 @@ class Res:
     )
 
 
-class Annotation:
-    """Settings of annotate_variants.sh."""
-    # sources in the var_annot config: clinvar plus any of vep, am, gof
-    SOURCES: tuple[str, ...] = ("clinvar", "vep", "am", "gof")
+class Sources:
+    """Variant sources; the rules are in `variant_sources.py`.
+
+    Names: clinvar, ptv, am, gof (var_annot calls the PTV source `vep`).
+    """
+    # annotated and extracted: everything that may be needed later
+    EXTRACT: tuple[str, ...] = ("clinvar", "ptv", "am", "gof")
+    # used by the later steps; empty = the same as EXTRACT. Changing this
+    # needs no new extraction
+    ANALYSE: tuple[str, ...] = ("am", "ptv")
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -105,7 +111,8 @@ class Const:
     GRCH_BUILD: str = "GRCh38"
     # missing-value string in written tables
     NA: str = "NA"
-    # bp added to both sides of a gene's coordinates
+    # bp added to both sides of a gene's coordinates (annotation, VEP
+    # extraction, GWAS regions)
     GENE_FLANK: int = 10_000
     # continuous outcomes (linear effects, not log-OR)
     LIPID_OUTCOMES: tuple[str, ...] = ("ldl_c", "apob", "hdl_c", "apoa", "tg")
@@ -1733,5 +1740,5 @@ class FigureStyle:
 # `bh_gen_constants.py src/project_constants.py`
 
 SHELL_EXPORT: tuple[type, ...] = (
-    Dir, Res, Annotation, File,
+    Dir, Res, Sources, Const, File,
 )

@@ -38,7 +38,8 @@ import pandas as pd
 from log_tools.emitter import log_error, log_info
 
 from annotation_constants import AnnotationSettings
-from project_constants import Dir, File
+from project_constants import Const, Dir, File
+from variant_sources import GeneListError, check_gene_list
 
 try:  # only the config subcommand needs var_annot
     from var_annot.config import write_config
@@ -227,6 +228,7 @@ def annotation_config(
         ).as_posix(),
         "genes": project_path(genes, root),
         "output": project_path(output, root),
+        "flank_bp": Const.GENE_FLANK,
     }
     sources: dict[str, Any] = {"clinvar": clinvar_source}
     extra = extra or ExtraSources()
@@ -428,6 +430,9 @@ def main(argv: list[str] | None = None) -> int:
     """Run the CLI; return the exit code."""
     args = _parse_cmd_args(_init_cmd_args(), argv)
     try:
+        if args.command in ("genes", "config"):
+            check_gene_list(
+                args.panel if args.command == "genes" else args.genes)
         if args.command == "genes":
             print("\n".join(panel_genes(args.panel)))
         elif args.command == "gzip":
@@ -440,7 +445,7 @@ def main(argv: list[str] | None = None) -> int:
             log_info(f"select: {n_rows} rows appended to {variants}")
         else:
             _write_config(args)
-    except (InputError, ConfigError, FileNotFoundError) as exc:
+    except (InputError, GeneListError, ConfigError, FileNotFoundError) as exc:
         log_error(str(exc))
         return 1
     return 0
