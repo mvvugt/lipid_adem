@@ -40,6 +40,9 @@ class Dir:
     SRC_LOGS: Path = HERE / "src" / "logs"
     # MARVELous chunks, burden, per-variant extract/associate outputs
     MARVEL_RUN: Path = TEMP / "marvel"
+    # chunks of the extraction on the RAP, one subfolder per run
+    # (extract_carriers_rap.sh)
+    RAP_RUN: Path = TEMP / "marvel_rap"
     # APOE diplotype associate outputs (`marvel_runs.tsv` stage associate)
     APOE_RUN: Path = TEMP / "marvel_apoe"
     # new marvel TOMLs, one per analysis x subset (create_config.py)
@@ -78,6 +81,29 @@ class Res:
         "slurm_array.sh"
     )
     BCFTOOLS_MODULES: str = "2023 BCFtools/1.18-GCC-12.3.0"
+    # marvel's RAP job submission (extract_carriers_rap.sh)
+    RAP_SUBMIT: str = (
+        "/gpfs/home6/mvanvugt/software/marvel_b2a948d/resources/workflows/"
+        "rap_swiss_army_knife.sh"
+    )
+
+
+class Rap:
+    """UKB RAP (DNAnexus) settings (extract_carriers_rap.sh)."""
+    # WES genotypes, as mounted in a job: folder and file name per
+    # chromosome (with .bim and .fam); marvel reads the .bed directly
+    WES_PLINK: str = (
+        "/mnt/project/Bulk/Exome sequences/Population level exome OQFE "
+        "variants, PLINK format - final release"
+    )
+    WES_PATTERN: str = "ukb23158_c{chrom}_b0_v1.bed"
+    # this project's folder on the RAP, one subfolder per run
+    DIR: str = "/marvel/lipid_adem"
+    # marvel Docker image on the RAP: marvel's runtime/build.sh --save,
+    # built from commit b2a948d (0.5.1)
+    IMAGE: str = "/docker/marvelous_0.5.1.tar.gz"
+    INSTANCE: str = "mem1_ssd1_v2_x2"
+    PRIORITY: str = "low"
 
 
 class Sources:
@@ -1432,7 +1458,7 @@ class File:
     # PTV + ClinVar P/LP + GoF variant list, all genes (combine_variants.py;
     # sites only, committed, normalised) and its per-gene marvel
     # extraction lists (fill `.name` with `str.format(gene=...)`;
-    # normalised and original forms, docs/rap_carrier_extraction.md)
+    # normalised and original forms)
     LIPID_VARIANTS: Path = Dir.PROC / "lipid_variants.tsv"
     # GoF rows of the old per-gene lists (`GOF_VARIANT_SOURCE`; snapshot
     # before combine_variants.py overwrote them; sites only, committed)
@@ -1773,5 +1799,5 @@ class FigureStyle:
 # `bh_gen_constants.py src/project_constants.py`
 
 SHELL_EXPORT: tuple[type, ...] = (
-    Dir, Res, Sources, Const, File,
+    Dir, Res, Rap, Sources, Const, File,
 )

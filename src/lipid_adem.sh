@@ -202,7 +202,13 @@ python3 "${ROOT}"/src/selected_variants.py --variants "${FILE_ANNOTATED}"       
 
 ### UK Biobank
 
-# TODO RAP extraction not implemented: plan in docs/rap_carrier_extraction.md
+# [RAP, not tested: the RAP is closed] instead of the two steps below: marvel
+# on the WES PLINK files of everyone, chunks in DIR_RAP_RUN/<run>
+# (docs/rap_carrier_extraction.md); dx login and dx select first. The second
+# call when the jobs are finished
+#   "${ROOT}"/src/extract_carriers_ukb.sh -v variants
+#   "${ROOT}"/src/extract_carriers_rap.sh -v upload submit
+#   "${ROOT}"/src/extract_carriers_rap.sh -v download
 
 # list full-sample vcf-files for some genes; exclude one of the chr1 genes
 realpath "${ROOT}"/../cetp_marvel/data/temp/*plink*vcf.gz |
