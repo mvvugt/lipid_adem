@@ -217,8 +217,8 @@ realpath "${ROOT}"/../cetp_marvel/data/temp/*plink*vcf.gz |
 # [snellius] after J3: _orig check. Per chunk and status, the number of
 # original-form rows (ID _orig); none found or swapped in any chunk -> the
 # _orig rows can go (user decides)
-for chunk in $(sed 's|.*/||; s|\.vcf\.gz$||' \
-    "${DIR_MARVEL_RUN}"/two_source/geno_all.txt); do
+sed 's|.*/||; s|\.vcf\.gz$||' "${DIR_MARVEL_RUN}"/two_source/geno_all.txt |
+while IFS= read -r chunk; do
     gzip -dc "${DIR_MARVEL_RUN}/${chunk}.variants.tsv.gz" |
         awk -F'\t' -v c="${chunk}" '
             NR == 1 { for (i = 1; i <= NF; i++) col[$i] = i; next }
