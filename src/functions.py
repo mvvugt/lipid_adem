@@ -37,10 +37,11 @@ from project_constants import (
     ApoeStratum,
     ColumnNames,
     Const,
+    Dir,
     EffectScale,
     EnsemblAlleleCheck,
     EnsemblRsidCheck,
-    FileNames,
+    File,
     GeneColumns,
     Gwas,
     HarmonisedColumns,
@@ -50,7 +51,6 @@ from project_constants import (
     MetaColumns,
     NormStatus,
     OutcomeColumns,
-    Paths,
     Regex,
     SourceColumnMaps,
     StudyColumns,
@@ -441,7 +441,7 @@ def load_gene_regions(path: Path) -> dict[str, GeneRegion]:
     ----------
     path : `Path`
         Tab-separated file with `gene`, `chrom`, `start`, `end` columns
-        (`FileNames.GENE_REGIONS_FILE`).
+        (`File.GENE_REGIONS`).
 
     Returns
     -------
@@ -721,7 +721,7 @@ def load_efo_ukb_mapping(path: Path) -> dict[str, str]:
     ----------
     path : `Path`
         Path to the vendored master TSV
-        (`FileNames.EFO_UKB_MAPPING`).
+        (`File.EFO_UKB_MAPPING`).
 
     Returns
     -------
@@ -753,7 +753,7 @@ def load_efo_ukb_mapping(path: Path) -> dict[str, str]:
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def resolve_efo_ids(
-    df: pd.DataFrame, mapping_path: Path = FileNames.EFO_UKB_MAPPING
+    df: pd.DataFrame, mapping_path: Path = File.EFO_UKB_MAPPING
 ) -> pd.DataFrame:
     """Fill in blank `efo_id` cells, in place.
 
@@ -770,7 +770,7 @@ def resolve_efo_ids(
     ----------
     df : `pd.DataFrame`
         ICD-code table (as returned by `load_icd_table`).
-    mapping_path : `Path`, optional, default: `FileNames.EFO_UKB_MAPPING`
+    mapping_path : `Path`, optional, default: `File.EFO_UKB_MAPPING`
         Path to the vendored EFO-UKB master mapping file.
 
     Returns
@@ -1969,13 +1969,13 @@ def filter_and_cap_studies(
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def load_finngen_manifest(
-    path: Path = FileNames.FINNGEN_MANIFEST,
+    path: Path = File.FINNGEN_MANIFEST,
 ) -> pd.DataFrame:
     """Load the vendored FinnGen R13 summary-stats manifest.
 
     Parameters
     ----------
-    path : `Path`, optional, default: `FileNames.FINNGEN_MANIFEST`
+    path : `Path`, optional, default: `File.FINNGEN_MANIFEST`
         TSV file with `phenocode`, `phenotype`, `category`, `num_cases`,
         `num_controls`, `path_bucket`, `path_https` columns, as published
         at the FinnGen R13 manifest URL.
@@ -2026,7 +2026,7 @@ def finngen_studies_for_phenocode(
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def load_manual_gwas_catalog_studies(
-    path: Path = FileNames.GWAS_CATALOG_MANUAL_STUDIES,
+    path: Path = File.GWAS_MANUAL,
 ) -> pd.DataFrame:
     """Load the curated entry-point table of manually-added GWAS studies.
 
@@ -2039,7 +2039,7 @@ def load_manual_gwas_catalog_studies(
 
     Parameters
     ----------
-    path : `Path`, optional, default: `FileNames.GWAS_CATALOG_MANUAL_STUDIES`
+    path : `Path`, optional, default: `File.GWAS_MANUAL`
         TSV file with required `accession_id`, `outcome` columns and
         optional (may be absent or empty) `pubmed_id`, `disease_trait`,
         `pub_date`, `first_author`, `journal`, `title`, `sample_size`,
@@ -2104,7 +2104,7 @@ def manual_studies_for_outcome(
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def load_study_outcome_review(
-    path: Path = FileNames.STUDY_OUTCOME_REVIEW,
+    path: Path = File.STUDY_REVIEW,
 ) -> dict[str, dict[str, str]]:
     """Load the curated outcome x study exclusions.
 
@@ -2115,7 +2115,7 @@ def load_study_outcome_review(
 
     Parameters
     ----------
-    path : `Path`, optional, default: `FileNames.STUDY_OUTCOME_REVIEW`
+    path : `Path`, optional, default: `File.STUDY_REVIEW`
         TSV with `outcome`, `study_accession`, `status` and `reason`
         columns.
 
@@ -2166,14 +2166,14 @@ def load_study_outcome_review(
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def load_marvel_table(path: Path = FileNames.MARVEL_RESULTS) -> pd.DataFrame:
+def load_marvel_table(path: Path = File.MARVEL_RESULTS) -> pd.DataFrame:
     """Load the curated table of own (marvel) association result files.
 
     See `data/raw/marvel_results.SOURCE.md`.
 
     Parameters
     ----------
-    path : `Path`, optional, default: `FileNames.MARVEL_RESULTS`
+    path : `Path`, optional, default: `File.MARVEL_RESULTS`
         TSV with `cohort` (a `Gwas.COHORT_ALIASES` key,
         e.g. ``ukb``/``aou``), `outcome` (as in `icd_codes.txt`), `path`
         (a marvel `{exposure}_results.tsv.gz`), `variable` and `model`
@@ -2741,7 +2741,7 @@ def infer_effect_scales(
                 sample_size[accession] = n_total
         if sc.EFFECT_SCALE_META not in audit.columns:
             log_warn(
-                f"{FileNames.STUDY_DISCOVERY_LOG} has no "
+                f"{File.STUDY_LOG} has no "
                 f"{sc.EFFECT_SCALE_META} column: metadata scale unknown "
                 "(rerun gwas_cat_prep.py)"
             )
@@ -4228,7 +4228,7 @@ def fetch_region_sequence(region: GeneRegion) -> RegionSequence:
 
     The region is padded by `Gwas.INDEL_NORM_PAD_BP` on both sides,
     so indels near its edges can still be left-aligned. Read from
-    `Paths.ENSEMBL_CACHE` when cached, else fetched through biomed-api
+    `Dir.ENSEMBL_CACHE` when cached, else fetched through biomed-api
     (Ensembl `sequence/region`) and cached.
 
     Parameters
@@ -4251,7 +4251,7 @@ def fetch_region_sequence(region: GeneRegion) -> RegionSequence:
     chrom = str(region.chrom).removeprefix("chr")
     start = max(1, region.start - Gwas.INDEL_NORM_PAD_BP)
     end = region.end + Gwas.INDEL_NORM_PAD_BP
-    path = Paths.ENSEMBL_CACHE / f"sequence_{chrom}_{start}_{end}.json.gz"
+    path = Dir.ENSEMBL_CACHE / f"sequence_{chrom}_{start}_{end}.json.gz"
     if path.exists():
         data = _read_json_gz(path)
         return RegionSequence(chrom=chrom, start=start, seq=data["seq"])
@@ -4693,7 +4693,7 @@ def _ensembl_window_records(
 ) -> tuple[list[dict], bool]:
     """Return Ensembl overlap/region variation records for one window.
 
-    Read from `Paths.ENSEMBL_CACHE` when cached, else fetched through
+    Read from `Dir.ENSEMBL_CACHE` when cached, else fetched through
     biomed-api and cached (trimmed to `_ENSEMBL_VARIANT_FIELDS`).
 
     Parameters
@@ -4717,7 +4717,7 @@ def _ensembl_window_records(
     ReaderError
         If the Ensembl request fails.
     """
-    path = Paths.ENSEMBL_CACHE / f"overlap_{chrom}_{start}_{end}.json.gz"
+    path = Dir.ENSEMBL_CACHE / f"overlap_{chrom}_{start}_{end}.json.gz"
     if path.exists():
         return list(_read_json_gz(path)), False
     region = f"{chrom}:{start}-{end}"
@@ -4811,7 +4811,7 @@ def _ensembl_rsid_variants(rsid: str) -> tuple[list[EnsemblVariant], bool]:
     ReaderError
         If the request fails for any reason other than "not found".
     """
-    path = Paths.ENSEMBL_CACHE / f"variation_{rsid}.json.gz"
+    path = Dir.ENSEMBL_CACHE / f"variation_{rsid}.json.gz"
     fetched = False
     if path.exists():
         data = _read_json_gz(path)

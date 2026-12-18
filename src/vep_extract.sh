@@ -48,7 +48,7 @@ DEFINE_string 'vcf_dir' \
     'Directory with the per-chromosome VEP-annotated VCFs (.vcf.gz, indexed)' 'd'
 DEFINE_string 'gene_list' \
     '' \
-    'Gene list with gene, chr, start, end and ensemblid columns (default: FileNames.GENE_LIST)' 'g'
+    'Gene list with gene, chr, start, end and ensemblid columns (default: File.GENE_LIST)' 'g'
 DEFINE_string 'pattern' \
     'ukb_chr{chrom}_vep.vcf.gz' \
     'VCF file name pattern; {chrom} (and {gene}) are filled in per gene' 'p'
@@ -86,7 +86,7 @@ fi
 ROOT="${PROJECT_ROOT}"
 OUTPUT="${FLAGS_output}"
 VCF_DIR="${FLAGS_vcf_dir}"
-GENE_LIST="${FLAGS_gene_list:-${FILENAMES_GENE_LIST}}"
+GENE_LIST="${FLAGS_gene_list:-${FILE_GENE_LIST}}"
 PATTERN="${FLAGS_pattern}"
 TASK_ID="${SLURM_ARRAY_TASK_ID:-1}"
 

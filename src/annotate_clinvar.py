@@ -17,8 +17,8 @@ from log_tools.setup import runlog_setup
 from project_constants import (
     ClinVar,
     ClinVarColumnNames as CVCNames,
-    FileNames,
-    Paths,
+    Dir,
+    File,
 )
 
 
@@ -170,17 +170,17 @@ def widen_by_assembly(deduped: pd.DataFrame) -> pd.DataFrame:
 # MAIN
 
 if __name__ == "__main__":
-    with runlog_setup(order=50, root=Paths.HERE):
+    with runlog_setup(order=50, root=Dir.HERE):
         # prepare
-        FileNames.VARIANTS_REVIEW_STATUS_SUMMARY.parent.mkdir(
+        File.REVIEW_SUMMARY.parent.mkdir(
             parents=True, exist_ok=True
         )
-        FileNames.PLP_VARIANTS.parent.mkdir(parents=True, exist_ok=True)
+        File.PLP_VARIANTS.parent.mkdir(parents=True, exist_ok=True)
         # read clinvar variants
-        if not FileNames.CLINVAR_VARIANTS.exists():
-            raise FileNotFoundError(f"ClinVar variant file not found: {FileNames.CLINVAR_VARIANTS}")
-        log_info(f"Reading ClinVar variants from {FileNames.CLINVAR_VARIANTS}")
-        variants = pd.read_csv(FileNames.CLINVAR_VARIANTS, sep="\t")
+        if not File.CLINVAR_VARIANTS.exists():
+            raise FileNotFoundError(f"ClinVar variant file not found: {File.CLINVAR_VARIANTS}")
+        log_info(f"Reading ClinVar variants from {File.CLINVAR_VARIANTS}")
+        variants = pd.read_csv(File.CLINVAR_VARIANTS, sep="\t")
         log_info(f"Read {len(variants)} rows")
         # filter for pathogenic and likely pathogenic
         pathogenic_mask = variants[CVCNames.AC_CLASSIFICATION_COL].isin(
@@ -208,11 +208,11 @@ if __name__ == "__main__":
         )
         # write summary
         review_status_summary.to_csv(
-            FileNames.VARIANTS_REVIEW_STATUS_SUMMARY, sep="\t", index=False
+            File.REVIEW_SUMMARY, sep="\t", index=False
         )
         log_info(
             "Wrote review-status summary to "
-            f"{FileNames.VARIANTS_REVIEW_STATUS_SUMMARY}"
+            f"{File.REVIEW_SUMMARY}"
         )
         # tidy up
         plp_variants = plp_variants[COLUMNS_TO_KEEP].drop_duplicates()
@@ -223,6 +223,6 @@ if __name__ == "__main__":
             "unique variants identified"
         )
         log_info(
-            f"Writing {len(plp_variants)} rows to {FileNames.PLP_VARIANTS}"
+            f"Writing {len(plp_variants)} rows to {File.PLP_VARIANTS}"
             )
-        plp_variants.to_csv(FileNames.PLP_VARIANTS, sep="\t", index=False)
+        plp_variants.to_csv(File.PLP_VARIANTS, sep="\t", index=False)

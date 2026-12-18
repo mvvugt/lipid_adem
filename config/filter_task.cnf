@@ -17,7 +17,7 @@ tmp_size=2G
 tmp_dir=/home/rmgpmva/Scratch/lipid_adem/filter_task_tmp
 
 [logs]
-# must match `Paths.FILTER_TASK_LOGS` in src/project_constants.py
+# must match `Dir.FILTER_LOGS` in src/project_constants.py
 log_dir=/myriadfs/home/rmgpmva/projects/lipid_adem/src/logs/filter_task_logs
 
 [job_array]

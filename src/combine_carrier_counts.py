@@ -2,8 +2,8 @@
 """
 AoU and UKB carrier counts side by side for the am / ptv / am+ptv masks.
 
-Reads `FileNames.AOU_PTV_AM_CARRIER_COUNTS` (aou-tools aggregate) and
-`FileNames.UKB_CARRIER_COUNTS` (ukb_carrier_counts.py) and writes one row
+Reads `File.AOU_COUNTS` (aou-tools aggregate) and
+`File.UKB_COUNTS` (ukb_carrier_counts.py) and writes one row
 per gene and source set (``am``, ``ptv``, ``am,ptv``) for every gene in
 either table. The masks are matched on their sources, not their name
 (AoU ``am_ptv`` = UKB ``ptv_am``).
@@ -36,7 +36,7 @@ import pandas as pd
 from log_tools.emitter import log_info, log_stage
 from log_tools.setup import runlog_setup
 
-from project_constants import CarrierOutcome, FileNames, Paths, RunlogOrder
+from project_constants import CarrierOutcome, Dir, File, RunlogOrder
 
 _GENE = "gene"
 _SOURCES = "sources"
@@ -199,9 +199,9 @@ def combine_carrier_counts(
     Parameters
     ----------
     aou : `pd.DataFrame`
-        `FileNames.AOU_PTV_AM_CARRIER_COUNTS`, read as text.
+        `File.AOU_COUNTS`, read as text.
     ukb : `pd.DataFrame`
-        `FileNames.UKB_CARRIER_COUNTS`, read as text.
+        `File.UKB_COUNTS`, read as text.
     aou_n_samples : `int`
         AoU WGS sample count.
 
@@ -242,9 +242,9 @@ def write_combined(
     Parameters
     ----------
     aou_path : `Path`
-        `FileNames.AOU_PTV_AM_CARRIER_COUNTS`.
+        `File.AOU_COUNTS`.
     ukb_path : `Path`
-        `FileNames.UKB_CARRIER_COUNTS` (plain or gzipped).
+        `File.UKB_COUNTS` (plain or gzipped).
     aou_n_samples : `int`
         AoU WGS sample count.
     out : `Path`
@@ -293,13 +293,13 @@ def _init_cmd_args() -> argparse.ArgumentParser:
     parser.add_argument(
         "--aou",
         type=Path,
-        default=FileNames.AOU_PTV_AM_CARRIER_COUNTS,
+        default=File.AOU_COUNTS,
         help="AoU carrier counts (default: %(default)s)",
     )
     parser.add_argument(
         "--ukb",
         type=Path,
-        default=FileNames.UKB_CARRIER_COUNTS,
+        default=File.UKB_COUNTS,
         help="UKB carrier counts (default: %(default)s)",
     )
     parser.add_argument(
@@ -311,7 +311,7 @@ def _init_cmd_args() -> argparse.ArgumentParser:
     parser.add_argument(
         "--out",
         type=Path,
-        default=FileNames.CARRIER_COUNTS_PTV_AM,
+        default=File.COMBINED_COUNTS,
         help="table to write (default: %(default)s)",
     )
     return parser
@@ -332,7 +332,7 @@ def main() -> None:
     args = _parse_cmd_args(parser)
 
     with runlog_setup(
-        root=Paths.HERE, order=RunlogOrder.CARRIER_COUNTS_PTV_AM
+        root=Dir.HERE, order=RunlogOrder.CARRIER_COUNTS_PTV_AM
     ):
         write_combined(args.aou, args.ukb, args.aou_n_samples, args.out)
 

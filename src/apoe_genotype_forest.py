@@ -14,8 +14,8 @@
 ##     these ORs are not vs ε3/ε3. No title or legend; circles coloured by
 ##     diplotype (blue ε2, grey ε3/ε3, red ε4, purple ε2/ε4); x axis from
 ##     0.5. Reads `<prefix>.results.tsv.gz` of the `Marvel.APOE_ANALYSIS`
-##     runs of `FileNames.MARVEL_RUNS` (marvelous associate), copied into
-##     `Paths.MARVEL_APOE_RUN`; new marvel columns are renamed to the old
+##     runs of `File.MARVEL_RUNS` (marvelous associate), copied into
+##     `Dir.APOE_RUN`; new marvel columns are renamed to the old
 ##     names (`Marvel.RESULT_COLUMNS`) and the strata_ref reference rows
 ##     dropped. Run locally in the `plot-misc` env. Writes
 ##     `results/figures/forest_apoe_genotype_<population>.pdf` (EUR) or
@@ -47,16 +47,16 @@ import figure_utils as futils
 from pathlib import Path
 from project_constants import (
         Apoe,
+        Dir,
         FigureColumns as FCols,
         FigureNames as FigNames,
         FigureStyle as FStyle,
-        FileNames,
+        File,
         HarmonisedColumns,
         Marvel,
         MarvelColumns,
         MarvelRun,
         MetaColumns,
-        Paths,
         )
 
 logging.basicConfig(level = logging.INFO,
@@ -79,13 +79,13 @@ parser.add_argument('-m', '--model',
                             '(default: %(default)s)'))
 parser.add_argument('-r', '--results-dir',
                     type = Path,
-                    default = Paths.MARVEL_APOE_RUN,
+                    default = Dir.APOE_RUN,
                     help = ('local directory holding copies of the '
                             '<prefix>.results.tsv.gz files '
                             '(default: %(default)s)'))
 parser.add_argument('-o', '--out-dir',
                     type = Path,
-                    default = Paths.FIGURES,
+                    default = Dir.FIGURES,
                     help = 'output directory (default: %(default)s)')
 parser.add_argument('--max-or',
                     type = float,
@@ -133,7 +133,7 @@ GENOTYPE_COLOURS = {
     'e4e4': '#b2182b',
 }
 MIN_OR = .5
-# marvel `subset` (`FileNames.MARVEL_RUNS`) -> population label
+# marvel `subset` (`File.MARVEL_RUNS`) -> population label
 SUBSET_POPULATIONS = {
     'all': 'all',
     'eur_overall': 'EUR',
@@ -163,11 +163,11 @@ TABLES = (
 ## ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 # runs table (create_config.py): `subset` and `prefix` of the APOE runs
-runs = pd.read_csv(FileNames.MARVEL_RUNS, sep = '\t', dtype = str)
+runs = pd.read_csv(File.MARVEL_RUNS, sep = '\t', dtype = str)
 runs = runs[runs[MarvelRun.RUNS_ANALYSIS] == Marvel.APOE_ANALYSIS]
 unknown = sorted(set(runs[MarvelRun.RUNS_SUBSET]) - set(SUBSET_POPULATIONS))
 if unknown:
-    raise ValueError(f'{FileNames.MARVEL_RUNS}: subset(s) {unknown} '
+    raise ValueError(f'{File.MARVEL_RUNS}: subset(s) {unknown} '
                      'not in SUBSET_POPULATIONS')
 
 # one results file per run; new marvel columns -> old names

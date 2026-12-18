@@ -6,16 +6,16 @@ and the run table `src/lipid_adem.sh` loops over.
 Analyses (docs/marvel_migration_handoff.md, "Plan"):
 
 - ``variant``: one exposure per variant, additive dosage, on
-  `FileNames.MARVEL_VARIANTS` (`FileNames.LIPID_VARIANTS` minus
+  `File.MARVEL_VARIANTS` (`File.LIPID_VARIANTS` minus
   `Const.EXCLUDED_GENES`, written here); subsets all, all_apoe, eur.
 - ``burden`` / ``burden_fb``: the burden_exposure.py ``--mask-lists``
-  lists (`FileNames.BURDEN_MASK_VARIANTS_TEMPLATE`), carrier of any site
+  lists (`File.MASK_VARIANTS`), carrier of any site
   per mask; subsets `Burden.SUBSETS`.
-- ``apoe``: the 0/1 diplotype columns of `FileNames.APOE_EXPOSURE` as
+- ``apoe``: the 0/1 diplotype columns of `File.APOE_EXPOSURE` as
   ``input.exposures`` (associate only); subsets all, eur_overall.
 
 ``variant`` and ``burden*`` run with ``slurm_array.sh -s final`` on the
-extract chunks in `Paths.MARVEL_RUN`; ``apoe`` with ``marvelous
+extract chunks in `Dir.MARVEL_RUN`; ``apoe`` with ``marvelous
 associate``. The run table holds the stage per row.
 
 Requires log_tools installed (pip install log_tools) for RUN_LOG.md logging.
@@ -41,9 +41,9 @@ from project_constants import (
     Burden,
     ColumnNames,
     Const,
-    FileNames,
+    Dir,
+    File,
     Marvel,
-    Paths,
     RunlogOrder,
     Ukb,
     VariantListColumns,
@@ -161,7 +161,7 @@ def analyses() -> tuple[Analysis, ...]:
         column for column, outcome in Marvel.UKB_OUTCOMES.items()
         if outcome in Const.LIPID_OUTCOMES
     )
-    mask_list = FileNames.BURDEN_MASK_VARIANTS_TEMPLATE
+    mask_list = File.MASK_VARIANTS
     fb_binary, fb_continuous = burden_outcomes(fallback=True)
     binary, continuous = burden_outcomes(fallback=False)
     return (
@@ -170,7 +170,7 @@ def analyses() -> tuple[Analysis, ...]:
             subsets=("all", "all_apoe", "eur"),
             binary=VARIANT_BINARY,
             continuous=lipids,
-            variants=FileNames.MARVEL_VARIANTS,
+            variants=File.MARVEL_VARIANTS,
             variant_mode="dosage",
         ),
         Analysis(
@@ -200,7 +200,7 @@ def analyses() -> tuple[Analysis, ...]:
             subsets=("all", "eur_overall"),
             binary=VARIANT_BINARY,
             continuous=lipids,
-            exposures=FileNames.APOE_EXPOSURE,
+            exposures=File.APOE_EXPOSURE,
         ),
     )
 
@@ -463,9 +463,9 @@ def write_variant_list(source: Path, target: Path) -> None:
     Parameters
     ----------
     source : `Path`
-        `FileNames.LIPID_VARIANTS`.
+        `File.LIPID_VARIANTS`.
     target : `Path`
-        `FileNames.MARVEL_VARIANTS` (gzipped TSV).
+        `File.MARVEL_VARIANTS` (gzipped TSV).
 
     Returns
     -------
@@ -555,19 +555,19 @@ def _init_cmd_args() -> argparse.ArgumentParser:
         description="Write the new marvel TOML configs and run table."
     )
     parser.add_argument(
-        "--pheno", type=Path, default=FileNames.UKB_PHENO,
+        "--pheno", type=Path, default=File.UKB_PHENO,
         help="phenotype and covariate file (default: %(default)s)",
     )
     parser.add_argument(
-        "--variants", type=Path, default=FileNames.LIPID_VARIANTS,
+        "--variants", type=Path, default=File.LIPID_VARIANTS,
         help="full variant list (default: %(default)s)",
     )
     parser.add_argument(
-        "--config-dir", type=Path, default=Paths.MARVEL_CONFIG,
+        "--config-dir", type=Path, default=Dir.MARVEL_CONFIG,
         help="TOML directory (default: %(default)s)",
     )
     parser.add_argument(
-        "--runs", type=Path, default=FileNames.MARVEL_RUNS,
+        "--runs", type=Path, default=File.MARVEL_RUNS,
         help="run table (default: %(default)s)",
     )
     parser.add_argument(
@@ -591,8 +591,8 @@ def main() -> None:
     parser = _init_cmd_args()
     args = _parse_cmd_args(parser)
 
-    with runlog_setup(root=Paths.HERE, order=RunlogOrder.CREATE_CONFIG):
-        write_variant_list(args.variants, FileNames.MARVEL_VARIANTS)
+    with runlog_setup(root=Dir.HERE, order=RunlogOrder.CREATE_CONFIG):
+        write_variant_list(args.variants, File.MARVEL_VARIANTS)
         write_configs(
             args.pheno,
             args.config_dir,

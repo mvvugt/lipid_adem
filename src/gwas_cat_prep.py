@@ -34,11 +34,11 @@ from project_constants import (
     Ancestry,
     ColumnNames,
     Const,
+    Dir,
     EffectScale,
-    FileNames,
+    File,
     Gwas,
     OutcomeColumns,
-    Paths,
     RunlogOrder,
     StudyColumns,
 )
@@ -219,8 +219,8 @@ def _covered_cohorts(
     for outcome, cohort in zip(marvel_df["outcome"], marvel_df["cohort"]):
         if outcome not in covered:
             log_warn(
-                f"{FileNames.MARVEL_RESULTS}: outcome {outcome!r} not in "
-                f"{FileNames.ICD_CODE_LIST}, ignored"
+                f"{File.MARVEL_RESULTS}: outcome {outcome!r} not in "
+                f"{File.ICD_CODES}, ignored"
             )
             continue
         covered[outcome].add(cohort)
@@ -385,7 +385,7 @@ def _add_scale_meta(audit_rows: list[dict[str, str]]) -> None:
 def build_tasks() -> None:
     """Resolve lookups, discover studies, and write the job-array file.
 
-    Loads `FileNames.GENE_LIST`/`ICD_CODE_LIST`, fills in any missing gene
+    Loads `File.GENE_LIST`/`ICD_CODE_LIST`, fills in any missing gene
     columns/cells (symbol, coordinates, Ensembl ID, UniProt; see
     `functions.resolve_gene_table`) and outcome/code-to-EFO mappings
     (persisting the results
@@ -399,20 +399,20 @@ def build_tasks() -> None:
     outcome's curated FinnGen phenocode (if set) against the vendored
     manifest, and writes three tables:
 
-    - `FileNames.TASKS_FILE`: the pyjasub job array, one row per study
+    - `File.TASKS`: the pyjasub job array, one row per study
       (all genes are filtered in one pass), columns: rowidx,
       study_accession, source, outfile.
-    - `FileNames.STUDY_OUTCOMES_FILE`: one row per study x outcome,
+    - `File.STUDY_OUTCOMES`: one row per study x outcome,
       columns: study_accession, source, outcome, efo_id, outfile; used
       by `merge_associations.py` to label each outfile per outcome.
-    - `FileNames.GENE_REGIONS_FILE`: the flanked region per gene,
+    - `File.GENE_REGIONS`: the flanked region per gene,
       columns: gene, chrom, start, end; read by the filter tasks.
 
     Catalog studies listing UKB or AoU (`Gwas.EXCLUDED_COHORTS`)
     or a cohort the outcome has own results for (FinnGen phenocode, or a
-    `FileNames.MARVEL_RESULTS` row; see `_covered_cohorts`) are excluded
+    `File.MARVEL_RESULTS` row; see `_covered_cohorts`) are excluded
     for that outcome before the cap, as are the outcome x study rows
-    marked ``exclude`` in `FileNames.STUDY_OUTCOME_REVIEW` (reason
+    marked ``exclude`` in `File.STUDY_REVIEW` (reason
     ``review_<reason>``; also applied to manual and FinnGen studies).
     One paper's analyses of one trait share a cap slot
     (`functions.classify_studies`). Curated manual accessions get
@@ -421,10 +421,10 @@ def build_tasks() -> None:
     Trait IDs in `Gwas.EXCLUDED_EFO_IDS` are not searched (MONDO_0011057,
     I67.3 Binswanger disease, expands via child traits to general
     cerebrovascular disease: stroke, TIA, aneurysm). Then
-    archives any existing pyjasub log dir (`Paths.FILTER_TASK_LOGS`) via
+    archives any existing pyjasub log dir (`Dir.FILTER_LOGS`) via
     `functions.archive_dir`, since pyjasub refuses a newer array file.
 
-    Also writes `FileNames.STUDY_DISCOVERY_LOG`, an audit trail of every
+    Also writes `File.STUDY_LOG`, an audit trail of every
     study discovered across all three sources (GWAS Catalog, FinnGen,
     manual), one row each, with its inclusion status and reason (e.g.
     "no_full_sumstats", "over_cap", "over_total_cap",
@@ -453,29 +453,29 @@ def build_tasks() -> None:
     functions.GeneTableError
         If a gene row cannot be resolved, or its identifiers disagree.
     """
-    genes_df = functions.load_gene_table(FileNames.GENE_LIST)
-    icd_df = functions.load_icd_table(FileNames.ICD_CODE_LIST)
+    genes_df = functions.load_gene_table(File.GENE_LIST)
+    icd_df = functions.load_icd_table(File.ICD_CODES)
     log_info(f"{len(genes_df)} genes, {len(icd_df)} icd codes")
 
     log_stage("resolve_genes")
     genes_before = genes_df.copy()
     genes_df = functions.resolve_gene_table(genes_df)
     if not genes_df.equals(genes_before):
-        functions.write_table_atomic(genes_df, FileNames.GENE_LIST)
-        log_info(f"wrote resolved gene annotations to {FileNames.GENE_LIST}")
+        functions.write_table_atomic(genes_df, File.GENE_LIST)
+        log_info(f"wrote resolved gene annotations to {File.GENE_LIST}")
 
     log_stage("resolve_efo")
     icd_before = icd_df.copy()
     icd_df = functions.resolve_efo_ids(icd_df)
     icd_df = functions.replace_obsolete_trait_ids(icd_df)
     if not icd_df.equals(icd_before):
-        functions.write_table_atomic(icd_df, FileNames.ICD_CODE_LIST, sep="\t")
-        log_info(f"wrote resolved efo_ids to {FileNames.ICD_CODE_LIST}")
+        functions.write_table_atomic(icd_df, File.ICD_CODES, sep="\t")
+        log_info(f"wrote resolved efo_ids to {File.ICD_CODES}")
     # after the write-back, so overrides live in code only
     icd_df = functions.apply_outcome_efo_overrides(icd_df)
 
-    Paths.DATA_TEMP.mkdir(parents=True, exist_ok=True)
-    Paths.GWAS_FILTERED.mkdir(parents=True, exist_ok=True)
+    Dir.TEMP.mkdir(parents=True, exist_ok=True)
+    Dir.GWAS_FILTERED.mkdir(parents=True, exist_ok=True)
 
     for efo_id, outcome in sorted(
         {
@@ -700,7 +700,7 @@ def build_tasks() -> None:
             + [(accession, "", "finngen") for accession in finngen_accessions]
         )
         for accession, efo_id, source in study_sources:
-            outfile = Paths.GWAS_FILTERED / f"{accession}_result.tsv.gz"
+            outfile = Dir.GWAS_FILTERED / f"{accession}_result.tsv.gz"
             study_outcome_rows.append(
                 {
                     ColumnNames.STUDY_ACCESSION: accession,
@@ -732,7 +732,7 @@ def build_tasks() -> None:
     region_rows: list[dict[str, str | int]] = []
     for _, gene_row in genes_df.iterrows():
         region = functions.gene_row_region(
-            gene_row, Const.GENE_FLANK_BP
+            gene_row, Const.GENE_FLANK
         )
         region_rows.append(
             {
@@ -751,20 +751,20 @@ def build_tasks() -> None:
             ColumnNames.END,
         ],
     )
-    functions.write_table_atomic(regions_df, FileNames.GENE_REGIONS_FILE)
+    functions.write_table_atomic(regions_df, File.GENE_REGIONS)
     functions.write_table_atomic(
-        study_outcomes_df, FileNames.STUDY_OUTCOMES_FILE
+        study_outcomes_df, File.STUDY_OUTCOMES
     )
-    functions.write_table_atomic(tasks_df, FileNames.TASKS_FILE)
+    functions.write_table_atomic(tasks_df, File.TASKS)
 
     log_info(
         f"wrote {len(tasks_df)} tasks ({len(study_outcomes_df)} study x "
         f"outcome rows, {len(regions_df)} gene regions) to "
-        f"{FileNames.TASKS_FILE}"
+        f"{File.TASKS}"
     )
 
     # keep the array logs of an earlier job-array file apart
-    functions.archive_dir(Paths.FILTER_TASK_LOGS)
+    functions.archive_dir(Dir.FILTER_LOGS)
 
     log_stage("scale_meta")
     _add_scale_meta(audit_rows)
@@ -783,18 +783,18 @@ def build_tasks() -> None:
         *SCALE_META_COLUMNS,
         ColumnNames.NOTE,
     ]
-    audit_tmp = FileNames.STUDY_DISCOVERY_LOG.with_suffix(".tmp")
+    audit_tmp = File.STUDY_LOG.with_suffix(".tmp")
     with gzip.open(audit_tmp, "wt") as handle:
         handle.write("\t".join(audit_header) + "\n")
         for row in audit_rows:
             handle.write(
                 "\t".join(str(row[col]) for col in audit_header) + "\n"
             )
-    audit_tmp.replace(FileNames.STUDY_DISCOVERY_LOG)
+    audit_tmp.replace(File.STUDY_LOG)
 
     log_info(
         f"wrote {len(audit_rows)} study-discovery rows to "
-        f"{FileNames.STUDY_DISCOVERY_LOG}"
+        f"{File.STUDY_LOG}"
     )
 
 
@@ -825,7 +825,7 @@ def main() -> None:
     parser = _init_cmd_args()
     _parse_cmd_args(parser)
 
-    with runlog_setup(root=Paths.HERE, order=RunlogOrder.GWAS_CAT_PREP):
+    with runlog_setup(root=Dir.HERE, order=RunlogOrder.GWAS_CAT_PREP):
         build_tasks()
 
 

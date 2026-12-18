@@ -5,17 +5,23 @@
 USAGE=$(cat <<EOF
 ====== annotate_variants ======
 Annotate variants in lipid-lowering drug target genes using ClinVar P/LP, VEP,
-AlphaMissense, and GoFCards, normalising with a reference FASTA. Steps (-s):
-  clinvar   query the clinvar-build databases for the genes -> CLINVAR
-  vep       [snellius] run vep_extract.sh with sbatch --wait -> VEP
+AlphaMissense, and GoFCards, normalising with a reference FASTA. Steps, always
+run in this order:
+  clinvar   query the clinvar-build databases for the genes -> File.CLINVAR
+  vep       [snellius] run vep_extract.sh with sbatch --wait -> File.VEP
+            (up to 2 h: use tmux or screen)
   annotate  [snellius] write config/annotation.toml and run var-annot
-  select    append data/raw/selected_variants.tsv (SelectedGoF) to the
-            output; run it after every annotate (-s annotate,select)
-clinvar and vep are skipped when their output exists, unless -f.
-Default paths come from src/project_constants.py (via project_constants.sh).
+            -> File.ANNOTATED
+  select    append data/raw/selected_variants.tsv (SelectedGoF) to
+            File.ANNOTATED; run it after every annotate
+  gnomad    [internet] gnomAD frequencies of File.ANNOTATED -> File.GNOMAD
+clinvar and vep are skipped when their output exists, unless -f, and when
+Sources.EXTRACT does not have their source. Genes of Const.EXCLUDED_GENES are
+left out of every step. Paths: src/project_constants.py (via
+project_constants.sh); settings: src/annotation_constants.py.
 
-USAGE: $(basename "$0") [-s clinvar,vep,annotate,select] [-r ROOT] [-f]
-       [-E ENV] [-t TMP] [-v]
+USAGE: $(basename "$0") [-r ROOT] [-f] [-E ENV] [-t TMP] [-v]
+       STEP [STEP ...]
 EOF
 )
 
@@ -25,9 +31,6 @@ EOF
 
 # shellcheck disable=SC1091  # on PATH, resolved at runtime
 . shflags
-# empty path defaults: filled from the project constants after parsing
-# comma-separated: the Mac's BSD getopt fails on values with spaces
-DEFINE_string 'steps' 'annotate' 'Steps: clinvar,vep,annotate,select' 's'
 DEFINE_string 'root' '' 'Project root (default: repo of this script)' 'r'
 DEFINE_boolean 'force' false 'Redo clinvar/vep if their output exists' 'f'
 DEFINE_string 'env' 'var_annot' 'mamba env with var_annot and clinvar-build' 'E'
@@ -40,6 +43,7 @@ DEFINE_boolean 'verbose' false 'Print more output' 'v'
 FLAGS_HELP="${USAGE}"
 FLAGS "$@" || exit $?
 eval set -- "${FLAGS_ARGV}"
+STEPS=("$@")
 
 # bh_init.sh must be sourced after shflags has parsed the arguments
 # shellcheck disable=SC2034  # read by bh_init.sh
@@ -61,8 +65,7 @@ else
 fi
 readonly ROOT="${PROJECT_ROOT}"
 readonly HELPER="${SRC_DIR}/annotation_files.py"
-IFS=',' read -r -a STEPS <<< "${FLAGS_steps}"
-readonly SOURCES=("${ANNOTATION_SOURCES[@]}")
+readonly SOURCES=("${SOURCES_EXTRACT[@]}")
 
 # RUN_LOG.md lives in the project root (also for the var-annot run)
 export RUNLOG_ROOT="${ROOT}"
@@ -94,12 +97,18 @@ has() {
     [[ " ${1} " == *" ${2:?Error: item required} "* ]]
 }
 
-# true (0) if step $1 is to run: given with -s and output $2 missing or -f
+# true (0) if step $1 is to run: requested, its source $2 in Sources.EXTRACT,
+# and its output $3 missing or -f
 run_step() {
     local step="${1:?Error: step required}"
-    local out="${2:-}"
+    local source="${2:?Error: source required}"
+    local out="${3:?Error: output required}"
     has "${STEPS[*]}" "${step}" || return 1
-    if [[ -n "${out}" && -e "${out}" && "${FLAGS_force}" -ne 0 ]]; then
+    if ! has "${SOURCES[*]}" "${source}"; then
+        log_info "${step}: ${source} is not in Sources.EXTRACT, skipping"
+        return 1
+    fi
+    if [[ -e "${out}" && "${FLAGS_force}" -ne 0 ]]; then
         log_info "${step}: ${out} exists, skipping (-f to redo)"
         return 1
     fi
@@ -110,38 +119,51 @@ run_step() {
 # CHECKS
 
 # only known steps and sources
+if (( ${#STEPS[@]} == 0 )); then
+    log_error "no step given (clinvar, vep, annotate, select, gnomad)"
+    exit 1
+fi
 for step in "${STEPS[@]}"; do
     case "${step}" in
-        clinvar|vep|annotate|select) ;;
+        clinvar|vep|annotate|select|gnomad) ;;
         *)
-            log_error \
-                "unknown step '${step}' (clinvar, vep, annotate, select)"
+            log_error "unknown step '${step}' (clinvar, vep, annotate, select,\
+ gnomad)"
+            exit 1
+            ;;
+    esac
+done
+for source in "${SOURCES[@]}"; do
+    case "${source}" in
+        clinvar|ptv|am|gof) ;;
+        *)
+            log_error "unknown source '${source}' in Sources.EXTRACT"
             exit 1
             ;;
     esac
 done
 
 # defaults: project files and machine resources from the constants
-readonly GENES="${FILENAMES_GENE_LIST}"
-readonly CLINVAR="${FILENAMES_ANNOT_CLINVAR}"
-readonly VEP="${FILENAMES_ANNOT_VEP}"
-readonly CONFIG="${FILENAMES_ANNOTATION_CONFIG}"
-readonly OUTPUT="${FILENAMES_ANNOTATED_VARIANTS}"
-readonly VCV_DB="${RESOURCES_VCV_DB}"
-readonly RCV_DB="${RESOURCES_RCV_DB}"
-readonly VCF_DIR="${RESOURCES_VCF_DIR}"
-readonly VEP_EXTRACT="${RESOURCES_VEP_EXTRACT}"
-readonly AM="${RESOURCES_AM}"
-readonly GOF="${RESOURCES_GOF}"
-readonly REFERENCE="${RESOURCES_REFERENCE}"
-check_file_readable "${GENES}"
+readonly GENES="${FILE_ANNOT_GENES}"
+readonly CLINVAR="${FILE_CLINVAR}"
+readonly VEP="${FILE_VEP}"
+readonly CONFIG="${FILE_ANNOT_CONFIG}"
+readonly OUTPUT="${FILE_ANNOTATED}"
+readonly VCV_DB="${RES_VCV_DB}"
+readonly RCV_DB="${RES_RCV_DB}"
+readonly VCF_DIR="${RES_VCF_DIR}"
+readonly VEP_EXTRACT="${RES_VEP_EXTRACT}"
+readonly AM="${RES_AM}"
+readonly GOF="${RES_GOF}"
+readonly REFERENCE="${RES_REFERENCE}"
 
 # decide once which steps run (0 = run, shflags convention)
-DO_CLINVAR=1; DO_VEP=1; DO_ANNOTATE=1; DO_SELECT=1
-if run_step clinvar "${CLINVAR}"; then DO_CLINVAR=0; fi
-if run_step vep "${VEP}"; then DO_VEP=0; fi
-if run_step annotate; then DO_ANNOTATE=0; fi
-if run_step select; then DO_SELECT=0; fi
+DO_CLINVAR=1; DO_VEP=1; DO_ANNOTATE=1; DO_SELECT=1; DO_GNOMAD=1
+if run_step clinvar clinvar "${CLINVAR}"; then DO_CLINVAR=0; fi
+if run_step vep ptv "${VEP}"; then DO_VEP=0; fi
+if has "${STEPS[*]}" annotate; then DO_ANNOTATE=0; fi
+if has "${STEPS[*]}" select; then DO_SELECT=0; fi
+if has "${STEPS[*]}" gnomad; then DO_GNOMAD=0; fi
 
 # check the input of every step that runs, before any step starts
 if (( DO_CLINVAR == 0 )); then
@@ -152,24 +174,38 @@ if (( DO_VEP == 0 )); then
     check_dir_readable "${VCF_DIR}"
     check_file_readable "${VEP_EXTRACT}"
 fi
-# annotate reads every selected source (unless made by an earlier step)
+# annotate reads every source in use (unless made by an earlier step)
 if (( DO_ANNOTATE == 0 )); then
-    if (( DO_CLINVAR != 0 )); then check_file_readable "${CLINVAR}"; fi
-    if has "${SOURCES[*]}" vep && (( DO_VEP != 0 )); then
+    if has "${SOURCES[*]}" clinvar && (( DO_CLINVAR != 0 )); then
+        check_file_readable "${CLINVAR}"
+    fi
+    if has "${SOURCES[*]}" ptv && (( DO_VEP != 0 )); then
         check_file_readable "${VEP}"
     fi
     if has "${SOURCES[*]}" am; then check_file_readable "${AM}"; fi
     if has "${SOURCES[*]}" gof; then check_file_readable "${GOF}"; fi
-    if [[ " ${SOURCES[*]} " =~ \ (vep|am|gof)\  ]]; then
+    if [[ " ${SOURCES[*]} " =~ \ (ptv|am|gof)\  ]]; then
         check_file_readable "${REFERENCE}"
     fi
 fi
 if (( DO_SELECT == 0 )); then
-    check_file_readable "${FILENAMES_SELECTED_VARIANTS}"
-    if (( DO_ANNOTATE != 0 )); then check_file_readable "${OUTPUT}"; fi
+    check_file_readable "${FILE_SELECTED_VARIANTS}"
+fi
+if (( DO_SELECT == 0 || DO_GNOMAD == 0 )) && (( DO_ANNOTATE != 0 )); then
+    check_file_readable "${OUTPUT}"
+fi
+# check the gene list format, leave out the excluded genes and read the
+# others before any step starts (an assignment, not `mapfile < <(...)`,
+# which would hide a failure)
+if (( DO_CLINVAR == 0 || DO_VEP == 0 || DO_ANNOTATE == 0 )); then
+    check_file_readable "${FILE_GENE_LIST}"
+    # shellcheck disable=SC2218  # false positive: in_env is defined above
+    in_env python3 "${HELPER}" gene-list --panel "${FILE_GENE_LIST}"           \
+        --dest "${GENES}"
+    GENE_LINES="$(in_env python3 "${HELPER}" genes --panel "${GENES}")"
+    mapfile -t GENE_NAMES <<< "${GENE_LINES}"
 fi
 log_info "root: ${ROOT}; steps: ${STEPS[*]}; sources: ${SOURCES[*]}"
-log_info "gene list: ${GENES}"
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -177,10 +213,9 @@ log_info "gene list: ${GENES}"
 
 if (( DO_CLINVAR == 0 )); then
     # gene list -> clinvar-filter -> gzipped export (moved in place)
-    mapfile -t genes < <(in_env python3 "${HELPER}" genes --panel "${GENES}")
-    log_info "clinvar: querying ${#genes[@]} genes"
+    log_info "clinvar: querying ${#GENE_NAMES[@]} genes"
     in_env clinvar-filter                                                      \
-        "${VCV_DB}" --rcv-db "${RCV_DB}" -g "${genes[@]}"                      \
+        "${VCV_DB}" --rcv-db "${RCV_DB}" -g "${GENE_NAMES[@]}"                 \
         -o "${WORKING_DIR}/clinvar.tsv" -vvv
     in_env python3 "${HELPER}" gzip --src "${WORKING_DIR}/clinvar.tsv"         \
         --dest "${CLINVAR}"
@@ -193,11 +228,12 @@ fi
 
 if (( DO_VEP == 0 )); then
     # SLURM job; blocks until it ends and fails if the job fails
-    mkdir -p "${PATHS_SRC_LOGS}" "$(dirname "${VEP}")"
+    mkdir -p "${DIR_SRC_LOGS}" "$(dirname "${VEP}")"
     log_info "vep: submitting vep_extract.sh and waiting for it"
-    sbatch --wait -o "${PATHS_SRC_LOGS}/vep_extract_%j.log" "${VEP_EXTRACT}"   \
+    sbatch --wait -o "${DIR_SRC_LOGS}/vep_extract_%j.log" "${VEP_EXTRACT}"     \
         -e "${FLAGS_env}" -g "${GENES}" -d "${VCF_DIR}"                        \
-        -p "${RESOURCES_VCF_PATTERN}" -o "$(dirname "${VEP}")"                 \
+        -p "${RES_VCF_PATTERN}" -f "${CONST_GENE_FLANK}"                       \
+        -o "$(dirname "${VEP}")"                                               \
         -n "$(basename "${VEP}")" -r "${ROOT}" ${VERBOSE_ARG:+"${VERBOSE_ARG}"}
     check_file_readable "${VEP}"
     log_info "vep: wrote ${VEP}"
@@ -208,16 +244,17 @@ fi
 # ANNOTATE
 
 if (( DO_ANNOTATE == 0 )); then
-    # optional sources: only those of ANNOTATION_SOURCES
-    extra=()
-    if has "${SOURCES[*]}" vep; then extra+=(--vep "${VEP}"); fi
-    if has "${SOURCES[*]}" am; then extra+=(--am "${AM}"); fi
-    if has "${SOURCES[*]}" gof; then extra+=(--gof "${GOF}"); fi
-    if (( ${#extra[@]} > 0 )); then extra+=(--reference "${REFERENCE}"); fi
+    # only the sources of Sources.EXTRACT (ptv = --vep)
+    inputs=()
+    if has "${SOURCES[*]}" ptv; then inputs+=(--vep "${VEP}"); fi
+    if has "${SOURCES[*]}" am; then inputs+=(--am "${AM}"); fi
+    if has "${SOURCES[*]}" gof; then inputs+=(--gof "${GOF}"); fi
+    # every source but ClinVar is normalised
+    if (( ${#inputs[@]} > 0 )); then inputs+=(--reference "${REFERENCE}"); fi
+    if has "${SOURCES[*]}" clinvar; then inputs+=(--clinvar "${CLINVAR}"); fi
     # config from annotation_constants.py, validated by var_annot
     in_env python3 "${HELPER}" config --out "${CONFIG}" --root "${ROOT}"       \
-        --genes "${GENES}" --clinvar "${CLINVAR}" --output "${OUTPUT}"         \
-        "${extra[@]}"
+        --genes "${GENES}" --output "${OUTPUT}" "${inputs[@]}"
     # own RUN_LOG.md section, so it does not replace this script's section
     RUNLOG_SCRIPT_ID="var_annot_run"                                           \
         in_env var-annot run --config "${CONFIG}" --root "${ROOT}" --force
@@ -232,4 +269,16 @@ if (( DO_SELECT == 0 )); then
     # hand-picked GoF sites; replaces earlier selected rows (idempotent)
     in_env python3 "${HELPER}" select --root "${ROOT}" --variants "${OUTPUT}"
     log_info "select: appended to ${OUTPUT}"
+fi
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+# GNOMAD
+
+if (( DO_GNOMAD == 0 )); then
+    # many remote reads: more retries than the default
+    RUNLOG_SCRIPT_ID="gnomad_frequencies"                                      \
+        in_env var-annot-gnomad --variants "${OUTPUT}"                         \
+        --output "${FILE_GNOMAD}" --retries 10 --root "${ROOT}"
+    log_info "gnomad: wrote ${FILE_GNOMAD}"
 fi

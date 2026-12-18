@@ -2,29 +2,24 @@
 """
 Variants and carriers before and after genotype QC, from aou-aggregate.
 
-QC as in arrhythmarvel: aou-aggregate keeps calls with ``FT == PASS`` (and
-the exact input allele) and, with ``--site-filters``, drops the calls at
-sites failing the AoU site filters. Reads ``<prefix>.aggregate_summary``,
-``.aggregate``, ``.aggregate_variants`` and, when given,
-``.aggregate_site_fail`` (all ``.tsv.gz``) and writes:
+Library of ``carrier_tables.py``. QC as in arrhythmarvel: aou-aggregate
+keeps calls with ``FT == PASS`` (and the exact input allele) and, with
+``--site-filters``, drops the calls at sites failing the AoU site
+filters. Builds:
 
-- ``<out>_genes_qc_raw.tsv.gz``: per source set one row per gene plus a
-  ``total`` row: input variants, variants and carriers before QC
-  (``*_called``: any call of the allele) and after QC (``*_pass``), and
-  carriers lost (``called - pass``). The total row has no before-QC
-  carriers (``NA``): aou-aggregate does not give them per person. The
-  het and hom rows of a per-variant source set (``carrier_overview.py``)
-  have no before-QC counts either (``NA``).
-- ``<out>_genes_qc_masked.tsv.gz``: the same, masked (`mask_genes_qc`);
-  ``n_carriers_pass`` is masked exactly as ``n_carriers`` in
-  ``carrier_overview.py``'s ``_genes_masked`` table.
-- ``<out>_variants_qc_raw.tsv.gz``: per input variant the site filter
-  status, carriers before QC and the carriers lost per reason. Raw only:
-  per-site tables stay in the workspace.
+- genes QC: per source set one row per gene plus a ``total`` row: input
+  variants, variants and carriers before QC (``*_called``: any call of
+  the allele) and after QC (``*_pass``), and carriers lost (``called -
+  pass``). The total row has no before-QC carriers (``NA``):
+  aou-aggregate does not give them per person. The het and hom rows of a
+  per-variant source set have no before-QC counts either (``NA``).
+  `_hidden_called` holds its own masking rules (seed of the joint
+  masking); ``n_carriers_pass`` is the genes table's ``n_carriers``.
+- variants QC: per input variant the site filter status, carriers before
+  QC and the carriers lost per reason. Raw only: per-site tables stay in
+  the workspace.
 
-``--sources`` restricts the source sets (genes) and the variants (one of
-their sources) before masking. Pandas only; copy next to
-``aou_functions.py`` and ``carrier_overview.py`` on Workbench.
+Pandas only. Identical in lipid_adem and rv_gen.
 """
 
 
@@ -33,9 +28,7 @@ their sources) before masking. Pandas only; copy next to
 
 from __future__ import annotations
 
-import argparse
 import logging
-from pathlib import Path
 
 import pandas as pd
 
@@ -46,14 +39,10 @@ from aou_functions import (
     SECONDARY_LABEL,
     SOURCE_SEP,
     SOURCES_COL,
-    VARIANTS_SUFFIX,
     AouError,
     is_small,
-    run_cli,
-    write_all,
 )
-from selected_variants import split_genotype
-from variant_carriers import restrict_sources, wanted_sources
+from genotype_sources import split_genotype
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # CONSTANTS
@@ -225,71 +214,6 @@ def _hidden_called(
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def mask_genes_qc(
-    table: pd.DataFrame,
-    summary: pd.DataFrame,
-    counts: pd.DataFrame,
-    variants: pd.DataFrame,
-) -> pd.DataFrame:
-    """Mask the genes QC table for sharing outside the workspace.
-
-    Parameters
-    ----------
-    table : `pd.DataFrame`
-        Output of `genes_qc_table` on ``summary`` and ``counts``.
-    summary : `pd.DataFrame`
-        The same summary rows the table was built from.
-    counts : `pd.DataFrame`
-        Per person allele counts after QC.
-    variants : `pd.DataFrame`
-        Per-variant table (all variants, raw), as `co.mask_overview`
-        reads it.
-
-    Returns
-    -------
-    masked : `pd.DataFrame`
-        A copy; hidden cells hold `PRIMARY_LABEL` or `SECONDARY_LABEL`;
-        the three carrier columns are strings.
-
-    Notes
-    -----
-    - `PASS_CARRIERS`: the labels of `co.mask_overview` (same rows and
-      rules as the genes overview, so both files agree).
-    - `CALLED_CARRIERS`, repeated until nothing changes:
-
-      1. 1-19 -> `PRIMARY_LABEL`.
-      2. Shown pass carriers, and called minus pass is 1-19 (carriers
-         lost to QC) -> `SECONDARY_LABEL`.
-      3. For one gene, a source set that contains another shown one, and
-         their called carriers differ by 1-19 -> `SECONDARY_LABEL`.
-
-    - `LOST_CARRIERS` is shown only when both called and pass are (it
-      follows from them).
-    - Variant counts and the sample size are not participant counts and
-      stay; `NOT_AVAILABLE` stays.
-    """
-    overview = co.build_overview(summary, counts)
-    shown = co.mask_overview(overview, variants)[CARRIERS_COL]
-    pass_hidden = {
-        i for i, v in shown.items() if v in (PRIMARY_LABEL, SECONDARY_LABEL)
-    }
-    out = table.copy()
-    out[PASS_CARRIERS] = shown.astype(object)
-    called_hidden = _hidden_called(table, pass_hidden)
-    for i, label in called_hidden.items():
-        out.at[i, CALLED_CARRIERS] = label
-    for i in out.index:
-        if out.at[i, LOST_CARRIERS] == NOT_AVAILABLE:
-            continue
-        if i in pass_hidden or i in called_hidden:
-            out.at[i, LOST_CARRIERS] = SECONDARY_LABEL
-    # participant columns as text: counts and labels alike
-    for column in (CALLED_CARRIERS, PASS_CARRIERS, LOST_CARRIERS):
-        out[column] = out[column].astype(str)
-    return out
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # VARIANTS QC
 
 
@@ -342,130 +266,3 @@ def variants_qc_table(
         + out[SITE_LOST_COL]
     )
     return out[list(VARIANTS_QC_COLUMNS)]
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-# READING AND WRITING
-
-
-def run_qc_overview(
-    prefix: str,
-    out_prefix: str,
-    sources: list[str] | None,
-    site_fail_path: str | None,
-) -> dict[str, Path]:
-    """Build, mask and write the QC tables.
-
-    Parameters
-    ----------
-    prefix : `str`
-        ``-o[.<label>]`` prefix of the `aggregate` run (local).
-    out_prefix : `str`
-        Output prefix.
-    sources : `list` [`str`] or `None`
-        Source sets to report (`None`: all).
-    site_fail_path : `str` or `None`
-        The `aggregate` site-fail table; `None`: run without site filters.
-
-    Returns
-    -------
-    written : `dict` [`str`, `Path`]
-        ``genes_raw``, ``genes_masked`` and ``variants_raw`` paths.
-
-    Raises
-    ------
-    QcError
-        If an input file is missing or malformed.
-    """
-    summary, counts, _ = co.read_aggregate(prefix)
-    path = f"{prefix}.{VARIANTS_SUFFIX}"
-    variants = pd.read_csv(path, sep="\t", dtype=str, keep_default_na=False)
-    site_fail = None
-    if site_fail_path is not None:
-        if not Path(site_fail_path).is_file():
-            raise QcError(f"not a file: {site_fail_path}")
-        site_fail = pd.read_csv(site_fail_path, sep="\t", dtype=str,
-                                keep_default_na=False)
-    selected = co.select_sources(summary, sources)
-    genes_raw = genes_qc_table(selected, counts)
-    genes_masked = mask_genes_qc(genes_raw, selected, counts, variants)
-    kept = restrict_sources(variants, wanted_sources(sources))
-    variants_raw = variants_qc_table(kept, site_fail)
-    written = {
-        "genes_raw": Path(f"{out_prefix}_{GENES_RAW_SUFFIX}"),
-        "genes_masked": Path(f"{out_prefix}_{GENES_MASKED_SUFFIX}"),
-        "variants_raw": Path(f"{out_prefix}_{VARIANTS_RAW_SUFFIX}"),
-    }
-    write_all({
-        written["genes_raw"]: genes_raw,
-        written["genes_masked"]: genes_masked,
-        written["variants_raw"]: variants_raw,
-    })
-    return written
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-# CLI
-
-
-def _init_cmd_args() -> argparse.ArgumentParser:
-    """Create and configure the argument parser."""
-    parser = argparse.ArgumentParser(
-        description=__doc__.strip().split("\n\n")[0]
-    )
-    parser.add_argument(
-        "--aggregate-prefix",
-        required=True,
-        help="-o[.<label>] prefix of the aou-aggregate run (local).",
-    )
-    parser.add_argument(
-        "--site-fail",
-        default=None,
-        help=(
-            "aggregate_site_fail.tsv.gz of that run (aggregate "
-            "--site-filters); default: sites reported as not checked."
-        ),
-    )
-    parser.add_argument(
-        "--sources",
-        nargs="+",
-        default=None,
-        help="Source sets to report, e.g. clinvar clinvar,ptv (default: all).",
-    )
-    parser.add_argument(
-        "-o", "--out-prefix", required=True,
-        help="Output prefix: <prefix>_{genes,variants}_qc_*.tsv.gz.",
-    )
-    parser.add_argument(
-        "-v", "--verbose", action="store_true", help="Debug logging.")
-    return parser
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def _parse_cmd_args(
-    parser: argparse.ArgumentParser, argv: list[str] | None,
-) -> argparse.Namespace:
-    """Parse arguments (`None` = ``sys.argv[1:]``)."""
-    return parser.parse_args(argv)
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def run(args: argparse.Namespace) -> None:
-    """Build, mask and write the QC tables of the parsed arguments."""
-    run_qc_overview(args.aggregate_prefix, args.out_prefix, args.sources,
-                    args.site_fail)
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-# ENTRY POINT
-
-
-def main(argv: list[str] | None = None) -> None:
-    """Entry point for the CLI."""
-    parser = _init_cmd_args()
-    args = _parse_cmd_args(parser, argv)
-    run_cli(PROG_NAME, args, run)
-
-
-if __name__ == "__main__":
-    main()

@@ -14,7 +14,7 @@ Categories, in AoU names (``<GENE>_<source>``):
   ``CarrierOutcome.UKB_SUBSET`` (``<prefix>.exposures.tsv.gz``: exposure
   > 0 carrier, 0 non-carrier, NA left out);
 - selected GoF, one by one: ``<GENE>_selectedgof_<rsid>`` for every row
-  of ``FileNames.SELECTED_VARIANTS``, genotypes from the marvel extract
+  of ``File.SELECTED_VARIANTS``, genotypes from the marvel extract
   chunks (``<chunk>.carriers.tsv.gz``, dosage rounded: 1 het, 2 hom; a
   sample of the chunk without a row is 0, NA left out), each followed by
   ``_het`` and ``_hom`` rows.
@@ -25,7 +25,7 @@ the UKB columns of ``CarrierOutcome.OUTCOMES`` (1 case, 0 control, NA
 left out). ``n_samples`` of a burden row should equal marvel's
 ``n_samples`` of the same exposure and outcome.
 
-Writes ``FileNames.UKB_CARRIER_EVENTS`` (no person IDs; not masked).
+Writes ``File.UKB_EVENTS`` (no person IDs; not masked).
 Env: prot_misc (pandas, log_tools).
 """
 
@@ -48,9 +48,9 @@ from aou_carrier_events import counts_table
 from project_constants import (
     CarrierOutcome,
     Const,
-    FileNames,
+    Dir,
+    File,
     MarvelRun,
-    Paths,
     RunlogOrder,
 )
 from selected_variants import GENOTYPE_PREFIX, rsid
@@ -66,7 +66,7 @@ MISSING: int = -1
 _CFG_INPUT: str = "input"
 _CFG_PHENO: str = "phenotypes"
 _CFG_ID: str = "id_column"
-# FileNames.SELECTED_VARIANTS columns
+# File.SELECTED_VARIANTS columns
 _SEL_COLUMNS: tuple[str, ...] = ("chr", "pos", "a1", "a2", "gene", "name")
 
 
@@ -81,7 +81,7 @@ def find_run(
     Parameters
     ----------
     runs : `Path`
-        `FileNames.MARVEL_RUNS` (create_config.py).
+        `File.MARVEL_RUNS` (create_config.py).
     analysis : `str`
         `MarvelRun.RUNS_ANALYSIS` value, e.g. ``"burden"``.
     subset : `str`, optional, default: `CarrierOutcome.UKB_SUBSET`
@@ -293,7 +293,7 @@ def selected_categories(path: Path) -> dict[str, str]:
     Parameters
     ----------
     path : `Path`
-        `FileNames.SELECTED_VARIANTS`.
+        `File.SELECTED_VARIANTS`.
 
     Returns
     -------
@@ -414,9 +414,9 @@ def write_carrier_events(run_dir: Path, runs: Path, out: Path) -> None:
     Parameters
     ----------
     run_dir : `Path`
-        Marvel run directory (`Paths.MARVEL_RUN`).
+        Marvel run directory (`Dir.MARVEL_RUN`).
     runs : `Path`
-        `FileNames.MARVEL_RUNS`.
+        `File.MARVEL_RUNS`.
     out : `Path`
         Output TSV, written atomically.
     """
@@ -433,7 +433,7 @@ def write_carrier_events(run_dir: Path, runs: Path, out: Path) -> None:
     burden = read_burden(run_dir / f"{prefix}{MarvelRun.EXPOSURES_SUFFIX}",
                          burden_masks(), ids)
     log_stage("selected variants")
-    selected = selected_categories(FileNames.SELECTED_VARIANTS)
+    selected = selected_categories(File.SELECTED_VARIANTS)
     genotypes = read_genotypes(run_dir, selected, ids)
     log_stage("counts")
     table = counts_table(status.loc[ids], pd.concat([burden, genotypes],
@@ -455,13 +455,13 @@ def _init_cmd_args() -> argparse.ArgumentParser:
         description="UKB samples and cases by carrier status per outcome "
         "(AoU aou_carrier_events.py counterpart).")
     parser.add_argument(
-        "--run-dir", type=Path, default=Paths.MARVEL_RUN,
+        "--run-dir", type=Path, default=Dir.MARVEL_RUN,
         help="marvel run directory (default: %(default)s)")
     parser.add_argument(
-        "--runs", type=Path, default=FileNames.MARVEL_RUNS,
+        "--runs", type=Path, default=File.MARVEL_RUNS,
         help="marvel run table (default: %(default)s)")
     parser.add_argument(
-        "--out", type=Path, default=FileNames.UKB_CARRIER_EVENTS,
+        "--out", type=Path, default=File.UKB_EVENTS,
         help="table to write (default: %(default)s)")
     return parser
 
@@ -479,7 +479,7 @@ def main() -> None:
     """Entry point for the CLI."""
     parser = _init_cmd_args()
     args = _parse_cmd_args(parser)
-    with runlog_setup(root=Paths.HERE, order=RunlogOrder.UKB_CARRIER_EVENTS):
+    with runlog_setup(root=Dir.HERE, order=RunlogOrder.UKB_CARRIER_EVENTS):
         write_carrier_events(args.run_dir, args.runs, args.out)
 
 

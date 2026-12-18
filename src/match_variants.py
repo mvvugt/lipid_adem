@@ -23,11 +23,11 @@ from log_tools.setup import runlog_setup
 import functions
 from project_constants import (
     ColumnNames,
-    FileNames,
+    Dir,
+    File,
     HarmonisedColumns,
     Marvel,
     NormStatus,
-    Paths,
     RunlogOrder,
     VariantListColumns,
     VariantSource,
@@ -110,16 +110,16 @@ def _read_gene_regions() -> dict[str, tuple[str, int, int]]:
     -------
     regions : `dict[str, tuple[str, int, int]]`
         `gene` -> `(chrom, start, end)`; empty (warned) if
-        `FileNames.GENE_REGIONS_FILE` does not exist.
+        `File.GENE_REGIONS` does not exist.
     """
-    if not FileNames.GENE_REGIONS_FILE.exists():
+    if not File.GENE_REGIONS.exists():
         log_warn(
-            f"{FileNames.GENE_REGIONS_FILE} not found: rows outside the "
+            f"{File.GENE_REGIONS} not found: rows outside the "
             "gene region are not counted"
         )
         return {}
     table = pd.read_csv(
-        FileNames.GENE_REGIONS_FILE,
+        File.GENE_REGIONS,
         sep="\t",
         dtype={ColumnNames.CHROM: str},
     )
@@ -173,7 +173,7 @@ def _in_region(
 def load_variant_lists() -> pd.DataFrame:
     """Read the PTV + ClinVar P/LP list and keep the matchable entries.
 
-    The list is `FileNames.LIPID_VARIANTS` (combine_variants.py); its
+    The list is `File.LIPID_VARIANTS` (combine_variants.py); its
     ClinVar rows are the only ones with a `clinvar_direction`. Exact
     duplicate rows are dropped. Per gene and source the rows, the rows
     without both alleles (dropped, they cannot be matched) and the rows
@@ -191,9 +191,9 @@ def load_variant_lists() -> pd.DataFrame:
     Raises
     ------
     FileNotFoundError
-        If `FileNames.LIPID_VARIANTS` does not exist.
+        If `File.LIPID_VARIANTS` does not exist.
     """
-    path = FileNames.LIPID_VARIANTS
+    path = File.LIPID_VARIANTS
     functions.require_file(path, hint="run combine_variants.py first")
     variants = pd.read_csv(path, sep="\t", dtype=str)
     log_info(f"{path}: {len(variants)} rows")
@@ -342,13 +342,13 @@ def load_gwas_rows(burden_out: Path | None = None) -> pd.DataFrame:
     Raises
     ------
     FileNotFoundError
-        If `FileNames.MERGED_ASSOCIATIONS` does not exist (run merge first).
+        If `File.MERGED` does not exist (run merge first).
     """
     functions.require_file(
-        FileNames.MERGED_ASSOCIATIONS, hint="run merge_associations.py first"
+        File.MERGED, hint="run merge_associations.py first"
     )
     results = pd.read_csv(
-        FileNames.MERGED_ASSOCIATIONS,
+        File.MERGED,
         sep="\t",
         dtype={
             HarmonisedColumns.CHROM: str,
@@ -361,7 +361,7 @@ def load_gwas_rows(burden_out: Path | None = None) -> pd.DataFrame:
         results[HarmonisedColumns.SOURCE].isin(VariantSource.VARIANT_LEVEL)
     ].copy()
     log_info(
-        f"{FileNames.MERGED_ASSOCIATIONS}: {len(results)} rows, {len(gwas)} "
+        f"{File.MERGED}: {len(results)} rows, {len(gwas)} "
         f"variant-level ({', '.join(VariantSource.VARIANT_LEVEL)})"
     )
     if burden_out is not None:
@@ -568,8 +568,8 @@ def match_variants() -> None:
     variants = load_variant_lists()
 
     log_stage("load_gwas")
-    gwas = load_gwas_rows(burden_out=FileNames.MATCHED_BURDEN)
-    out_path = FileNames.MATCHED_VARIANTS
+    gwas = load_gwas_rows(burden_out=File.MATCHED_BURDEN)
+    out_path = File.MATCHED_VARIANTS
 
     log_stage("match")
     matched = match_rows(gwas, variants)
@@ -578,7 +578,7 @@ def match_variants() -> None:
     _check_a1_is_ref(matched)
 
     log_stage("write")
-    Paths.OUTPUT.mkdir(parents=True, exist_ok=True)
+    Dir.OUTPUT.mkdir(parents=True, exist_ok=True)
     functions.write_table_atomic(matched, out_path)
     log_info(f"wrote {len(matched)} rows to {out_path}")
 
@@ -609,7 +609,7 @@ def main() -> None:
     # no options; parsed for --help
     _parse_cmd_args(parser)
 
-    with runlog_setup(root=Paths.HERE, order=RunlogOrder.MATCH_VARIANTS):
+    with runlog_setup(root=Dir.HERE, order=RunlogOrder.MATCH_VARIANTS):
         match_variants()
 
 

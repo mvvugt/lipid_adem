@@ -6,7 +6,7 @@ Store the new marvel association results of each run and list them in
 Each run of `data/raw/marvel_runs.tsv` (`create_config.py`) except the
 APOE diplotype runs (`Marvel.APOE_ANALYSIS`, read by
 `apoe_genotype_forest.py`) wrote ``<prefix>.results.tsv.gz`` into the run
-directory (`Paths.MARVEL_RUN`, `slurm_array.sh -s final`). Every one must
+directory (`Dir.MARVEL_RUN`, `slurm_array.sh -s final`). Every one must
 exist. It is copied unchanged (new marvel columns) to its store
 `results/marvel/<prefix>_results.tsv.gz`:
 
@@ -51,11 +51,11 @@ from project_constants import (
     Ancestry,
     ApoeStratum,
     ColumnNames,
-    FileNames,
+    Dir,
+    File,
     Marvel,
     MarvelRun,
     MetaColumns,
-    Paths,
     RunlogOrder,
 )
 
@@ -77,7 +77,7 @@ def read_runs(path: Path) -> list[str]:
     Parameters
     ----------
     path : `Path`
-        `FileNames.MARVEL_RUNS` (columns `MarvelRun.RUNS_*`).
+        `File.MARVEL_RUNS` (columns `MarvelRun.RUNS_*`).
 
     Returns
     -------
@@ -171,7 +171,7 @@ def store_run(source: Path, store: Path, stamp: str) -> None:
     source : `Path`
         ``<prefix>.results.tsv.gz`` in the run directory.
     store : `Path`
-        Its store (`FileNames.MARVEL_RUN_STORE_TEMPLATE`).
+        Its store (`File.RUN_STORE`).
     stamp : `str`
         Time stamp for the backup name of a replaced store.
 
@@ -241,7 +241,7 @@ def store_runs(
         )
     stores: dict[str, Path] = {}
     for prefix, source in sources.items():
-        store = store_dir / FileNames.MARVEL_RUN_STORE_TEMPLATE.format(
+        store = store_dir / File.RUN_STORE.format(
             prefix=prefix
         )
         store_run(source, store, stamp)
@@ -375,13 +375,13 @@ def write_marvel_table(table: pd.DataFrame) -> None:
     -------
     `None`
     """
-    current = functions.load_marvel_table(FileNames.MARVEL_RESULTS)
+    current = functions.load_marvel_table(File.MARVEL_RESULTS)
     kept = current[current["cohort"] != _COHORT]
     if not kept.empty:
-        log_info(f"{FileNames.MARVEL_RESULTS}: {len(kept)} other rows kept")
+        log_info(f"{File.MARVEL_RESULTS}: {len(kept)} other rows kept")
     out = pd.concat([kept, table], ignore_index=True)[current.columns]
-    functions.write_table_atomic(out, FileNames.MARVEL_RESULTS)
-    log_info(f"wrote {len(out)} rows to {FileNames.MARVEL_RESULTS}")
+    functions.write_table_atomic(out, File.MARVEL_RESULTS)
+    log_info(f"wrote {len(out)} rows to {File.MARVEL_RESULTS}")
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -433,7 +433,7 @@ def add_apoe_strata(table: pd.DataFrame) -> None:
             )
     wanted_df = pd.DataFrame(wanted)
 
-    path = FileNames.APOE_STRATA
+    path = File.APOE_STRATA
     if path.exists():
         current = pd.read_csv(path, sep="\t", dtype=str).fillna("")
     else:
@@ -471,9 +471,9 @@ def add_apoe_strata(table: pd.DataFrame) -> None:
 def marvel_results_table(
     ancestry: str,
     model: str = _DEFAULT_MODEL,
-    runs: Path = FileNames.MARVEL_RUNS,
-    run_dir: Path = Paths.MARVEL_RUN,
-    store_dir: Path = Paths.MARVEL_STORE,
+    runs: Path = File.MARVEL_RUNS,
+    run_dir: Path = Dir.MARVEL_RUN,
+    store_dir: Path = Dir.MARVEL_STORE,
 ) -> None:
     """Store each run's results, then update marvel_results.tsv and strata.
 
@@ -484,11 +484,11 @@ def marvel_results_table(
         name (all samples: ``MULTI``).
     model : `str`, optional, default: `"adjusted"`
         marvel `covariate_model` listed in `marvel_results.tsv`.
-    runs : `Path`, optional, default: `FileNames.MARVEL_RUNS`
+    runs : `Path`, optional, default: `File.MARVEL_RUNS`
         The runs table of `create_config.py`.
-    run_dir : `Path`, optional, default: `Paths.MARVEL_RUN`
+    run_dir : `Path`, optional, default: `Dir.MARVEL_RUN`
         Directory with the runs' ``<prefix>.results.tsv.gz``.
-    store_dir : `Path`, optional, default: `Paths.MARVEL_STORE`
+    store_dir : `Path`, optional, default: `Dir.MARVEL_STORE`
         Directory of the stores.
 
     Returns
@@ -539,13 +539,13 @@ def _init_cmd_args() -> argparse.ArgumentParser:
     parser.add_argument(
         "--runs",
         type=Path,
-        default=FileNames.MARVEL_RUNS,
+        default=File.MARVEL_RUNS,
         help="runs table of create_config.py (default: %(default)s)",
     )
     parser.add_argument(
         "--run-dir",
         type=Path,
-        default=Paths.MARVEL_RUN,
+        default=Dir.MARVEL_RUN,
         help=(
             "directory with the runs' <prefix>.results.tsv.gz "
             "(default: %(default)s)"
@@ -554,7 +554,7 @@ def _init_cmd_args() -> argparse.ArgumentParser:
     parser.add_argument(
         "--store-dir",
         type=Path,
-        default=Paths.MARVEL_STORE,
+        default=Dir.MARVEL_STORE,
         help="directory of the stores (default: %(default)s)",
     )
     return parser
@@ -575,7 +575,7 @@ def main() -> None:
     args = _parse_cmd_args(parser)
 
     with runlog_setup(
-        root=Paths.HERE, order=RunlogOrder.MARVEL_RESULTS_TABLE
+        root=Dir.HERE, order=RunlogOrder.MARVEL_RESULTS_TABLE
     ):
         marvel_results_table(
             args.ancestry,

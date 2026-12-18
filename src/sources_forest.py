@@ -40,13 +40,13 @@ import pandas as pd
 import figure_utils as futils
 from pathlib import Path
 from project_constants import (
+        Dir,
         FigureColumns as FCols,
         FigureNames as FigNames,
         FigureStyle as FStyle,
         HarmonisedColumns,
         MetaColumns,
         MetaLevel,
-        Paths,
         VariantListColumns,
         )
 
@@ -82,7 +82,7 @@ parser.add_argument('-n', '--n-cols',
                     help = 'forests per figure row (default: %(default)s)')
 parser.add_argument('-o', '--out-dir',
                     type = Path,
-                    default = Paths.FIGURES,
+                    default = Dir.FIGURES,
                     help = 'output directory (default: %(default)s)')
 parser.add_argument('-m', '--max-or',
                     type = float,

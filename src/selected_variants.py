@@ -29,6 +29,16 @@ import logging
 import pandas as pd
 
 from aou_functions import AouError, exists, run_cli, write_table
+from genotype_sources import (  # noqa: F401  # re-exported
+    GENOTYPE_COUNTS,
+    GENOTYPE_PREFIX,
+    HET,
+    HOM,
+    SELECTED_SOURCE,
+    genotype_label,
+    is_genotype_source,
+    split_genotype,
+)
 from project_constants import VariantSource
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -36,14 +46,6 @@ from project_constants import VariantSource
 
 PROG_NAME = "selected_variants"
 _LOG = logging.getLogger(PROG_NAME)
-# source of the selected variants in the variant list
-SELECTED_SOURCE: str = VariantSource.SELECTED_GOF
-# start of a per-variant source as aou-aggregate writes it (lower case)
-GENOTYPE_PREFIX: str = f"{SELECTED_SOURCE.lower()}_"
-# genotype rows of a per-variant category and their allele count
-HET: str = "het"
-HOM: str = "hom"
-GENOTYPE_COUNTS: dict[str, int] = {HET: 1, HOM: 2}
 # variant-list and selected-variants columns used
 LIST_COLUMNS: tuple[str, ...] = ("chr", "pos", "a1", "a2", "source")
 SELECTED_COLUMNS: tuple[str, ...] = ("chr", "pos", "a1", "a2", "name")
@@ -52,6 +54,13 @@ SOURCE_COL: str = "source"
 
 class SelectedError(AouError):
     """The selected variants do not match the variant list."""
+
+
+if SELECTED_SOURCE != VariantSource.SELECTED_GOF:  # pragma: no cover
+    raise SelectedError(
+        "genotype_sources.SELECTED_SOURCE differs from "
+        "project_constants.VariantSource.SELECTED_GOF"
+    )
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -71,73 +80,6 @@ def rsid(name: str) -> str:
         The first word, e.g. ``"rs5882"``.
     """
     return name.split()[0]
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def is_genotype_source(sources: str) -> bool:
-    """Return whether a source set is one per-variant source.
-
-    Parameters
-    ----------
-    sources : `str`
-        A source set, e.g. ``"selectedgof_rs5882"`` or ``"am,ptv"``.
-
-    Returns
-    -------
-    per_variant : `bool`
-        True for a single source `GENOTYPE_PREFIX` + rsid (any case);
-        False for ``selectedgof`` itself, a combined set, or a genotype
-        row name (``..._het``, ``..._hom``).
-    """
-    key = sources.strip().lower()
-    if "," in key or not key.startswith(GENOTYPE_PREFIX):
-        return False
-    if len(key) == len(GENOTYPE_PREFIX):
-        return False
-    return not any(key.endswith(f"_{g}") for g in GENOTYPE_COUNTS)
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def split_genotype(sources: str) -> tuple[str, str] | None:
-    """Split a genotype row name into its per-variant source and genotype.
-
-    Parameters
-    ----------
-    sources : `str`
-        E.g. ``"selectedgof_rs5882_het"``.
-
-    Returns
-    -------
-    parts : `tuple` [`str`, `str`] or `None`
-        ``("selectedgof_rs5882", "het")``; `None` when ``sources`` is not
-        a per-variant source followed by ``_het`` or ``_hom``.
-    """
-    for genotype in GENOTYPE_COUNTS:
-        suffix = f"_{genotype}"
-        if sources.endswith(suffix):
-            base = sources[: -len(suffix)]
-            if is_genotype_source(base):
-                return base, genotype
-    return None
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def genotype_label(name: str, genotype: str) -> str:
-    """Return the row name of one genotype, e.g. ``CETP_..._rs5882_het``.
-
-    Parameters
-    ----------
-    name : `str`
-        Category or source set of the variant.
-    genotype : `str`
-        `HET` or `HOM`.
-
-    Returns
-    -------
-    label : `str`
-        ``<name>_<genotype>``.
-    """
-    return f"{name}_{genotype}"
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

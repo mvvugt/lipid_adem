@@ -3,8 +3,8 @@
 Carriers x outcomes overview, UKB and AoU side by side (local).
 
 Reads the long tables of ``ukb_carrier_events.py``
-(`FileNames.UKB_CARRIER_EVENTS`, unmasked) and ``aou_carrier_events.py``
-(`FileNames.AOU_CARRIER_EVENTS`: the masked ``<prefix>_counts.tsv``,
+(`File.UKB_EVENTS`, unmasked) and ``aou_carrier_events.py``
+(`File.AOU_EVENTS`: the masked ``<prefix>_counts.tsv``,
 copied from the Workbench) and writes one row per category and outcome:
 
 - ``gene``, ``source`` (AoU names, e.g. ``am_ptv``,
@@ -34,7 +34,7 @@ from log_tools.emitter import log_info, log_warn
 from log_tools.setup import runlog_setup
 
 from aou_carrier_events import CATEGORY_COL, COUNT_COLUMNS, OUTCOME_COL
-from project_constants import CarrierOutcome, FileNames, Paths, RunlogOrder
+from project_constants import CarrierOutcome, Dir, File, RunlogOrder
 from selected_variants import is_genotype_source, split_genotype
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -188,13 +188,13 @@ def _init_cmd_args() -> argparse.ArgumentParser:
         description="UKB and AoU samples and cases by carrier status per "
         "gene and outcome, side by side.")
     parser.add_argument(
-        "--ukb", type=Path, default=FileNames.UKB_CARRIER_EVENTS,
+        "--ukb", type=Path, default=File.UKB_EVENTS,
         help="ukb_carrier_events.py output (default: %(default)s)")
     parser.add_argument(
-        "--aou", type=Path, default=FileNames.AOU_CARRIER_EVENTS,
+        "--aou", type=Path, default=File.AOU_EVENTS,
         help="aou_carrier_events.py masked output (default: %(default)s)")
     parser.add_argument(
-        "--out", type=Path, default=FileNames.CARRIER_OUTCOME_OVERVIEW,
+        "--out", type=Path, default=File.EVENTS_OVERVIEW,
         help="table to write (default: %(default)s)")
     return parser
 
@@ -212,7 +212,7 @@ def main() -> None:
     """Entry point for the CLI."""
     parser = _init_cmd_args()
     args = _parse_cmd_args(parser)
-    with runlog_setup(root=Paths.HERE,
+    with runlog_setup(root=Dir.HERE,
                       order=RunlogOrder.CARRIER_OUTCOME_OVERVIEW):
         write_overview(args.ukb, args.aou, args.out)
 

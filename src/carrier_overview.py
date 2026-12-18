@@ -2,25 +2,20 @@
 """
 Per-gene carrier overview, with unique totals, from aou-aggregate.
 
-Reads ``<prefix>.aggregate_summary.tsv.gz``, ``.aggregate.tsv.gz`` (per
-person allele counts) and ``.aggregate_variants.tsv.gz`` (for masking) and
-writes per source set one row per gene plus a ``total`` row:
-
-- ``<out>_genes_raw.tsv.gz``: counts, carrier frequency and allele-count
-  stats over carriers; stays in the workspace.
-- ``<out>_genes_masked.tsv.gz``: the same, masked (`mask_overview`); the
-  only file meant to leave the workspace.
-
-The total row counts unique carriers, with stats over each person's summed
-allele count. ``--sources`` restricts the source sets before masking.
+Library of ``carrier_tables.py`` (which reads, masks and writes): from
+``<prefix>.aggregate_summary.tsv.gz`` and ``.aggregate.tsv.gz`` (per
+person allele counts) it builds per source set one row per gene plus a
+``total`` row: counts, carrier frequency and allele-count stats over
+carriers. The total row counts unique carriers, with stats over each
+person's summed allele count. `_hidden_cells` holds the overview's own
+masking rules, the seed of the joint masking.
 
 A per-variant source set (``selectedgof_<rsid>``, see
-``selected_variants.py``) holds one variant, so its allele count is the
+``genotype_sources.py``) holds one variant, so its allele count is the
 genotype: after its carrier row come a het row (``<set>_het``, count 1)
 and a hom row (``<set>_hom``, count 2), and there is no total row.
 
-Ported from rv_gen. Pandas only; copy next to ``aou_functions.py``,
-``selected_variants.py`` and ``project_constants.py`` on Workbench.
+Ported from rv_gen. Pandas only. Identical in lipid_adem and rv_gen.
 """
 
 
@@ -29,7 +24,6 @@ Ported from rv_gen. Pandas only; copy next to ``aou_functions.py``,
 
 from __future__ import annotations
 
-import argparse
 import logging
 import math
 from pathlib import Path
@@ -45,10 +39,8 @@ from aou_functions import (
     VARIANTS_SUFFIX,
     AouError,
     is_small,
-    run_cli,
-    write_all,
 )
-from selected_variants import (
+from genotype_sources import (
     GENOTYPE_COUNTS,
     genotype_label,
     is_genotype_source,
@@ -478,57 +470,6 @@ def _genotype_groups(
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def mask_overview(
-    table: pd.DataFrame, variants: pd.DataFrame | None = None
-) -> pd.DataFrame:
-    """Mask the overview for sharing outside the workspace.
-
-    Parameters
-    ----------
-    table : `pd.DataFrame`
-        Output of `build_overview` (raw counts).
-    variants : `pd.DataFrame` or `None`, optional, default: `None`
-        Per-variant table (`VARIANT_COLUMNS`) for rule 4; `None` skips it.
-
-    Returns
-    -------
-    masked : `pd.DataFrame`
-        A copy; hidden n_carriers cells hold a label, and all stats (and
-        `FREQ_COL`, when present) of a hidden row hold `SECONDARY_LABEL`.
-
-    Notes
-    -----
-    Rules, repeated until nothing changes:
-
-    1. n_carriers of 1-19 -> `PRIMARY_LABEL`.
-    2. A total -> `SECONDARY_LABEL` when it minus the shown gene rows of
-       its source set is 1-19 either way (it would bound hidden genes, or
-       give the people with variants in several genes).
-    3. For one gene (or the total), a source set that contains another
-       shown one (``clinvar,ptv`` vs ``ptv``) -> `SECONDARY_LABEL` when
-       their difference is 1-19.
-    4. A gene or total row -> `SECONDARY_LABEL` when it minus the shown
-       per-variant n_carriers of its variants (`_shown_variant_sum`) is
-       1-19 either way: the per-variant list (``variant_carriers.py``)
-       would otherwise give away a hidden variant.
-
-    5. A het or hom row of a per-variant set -> `SECONDARY_LABEL` when
-       the other one is hidden and the carrier row is shown (carriers =
-       het + hom would give it away).
-
-    n_variants and n_variants_read are not participant counts and stay.
-    Only the rows in `table` are compared, so restrict before masking.
-    """
-    out = table.astype(object).copy()
-    derived = [*STAT_COLUMNS, *([FREQ_COL] if FREQ_COL in out.columns else [])]
-    for i, label in _hidden_cells(table, variants).items():
-        out.at[i, CARRIERS_COL] = label
-        for col in derived:
-            out.at[i, col] = SECONDARY_LABEL
-    return out
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # READING AND WRITING
 
 
@@ -565,92 +506,3 @@ def read_aggregate(
     if missing:
         raise OverviewError(f"{path}: missing column(s) {', '.join(missing)}")
     return summary, counts, variants[list(VARIANT_COLUMNS)]
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def run_overview(
-    prefix: str, out_prefix: str, sources: list[str] | None
-) -> dict[str, Path]:
-    """Build, mask and write the overview.
-
-    Parameters
-    ----------
-    prefix : `str`
-        ``-o`` prefix of the `aggregate` run.
-    out_prefix : `str`
-        Output prefix.
-    sources : `list` [`str`] or `None`
-        Source sets to report (`None`: all).
-
-    Returns
-    -------
-    written : `dict` [`str`, `Path`]
-        ``raw`` and ``masked`` paths.
-    """
-    summary, counts, variants = read_aggregate(prefix)
-    raw = build_overview(select_sources(summary, sources), counts)
-    masked = mask_overview(raw, variants)
-    written = {
-        "raw": Path(f"{out_prefix}_{RAW_SUFFIX}"),
-        "masked": Path(f"{out_prefix}_{MASKED_SUFFIX}"),
-    }
-    write_all({written["raw"]: raw, written["masked"]: masked})
-    return written
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-# CLI
-
-
-def _init_cmd_args() -> argparse.ArgumentParser:
-    """Create and configure the argument parser."""
-    parser = argparse.ArgumentParser(
-        description=__doc__.strip().split("\n\n")[0]
-    )
-    parser.add_argument(
-        "--aggregate-prefix",
-        required=True,
-        help="-o[.<label>] prefix of the aou-aggregate run (local).",
-    )
-    parser.add_argument(
-        "--sources",
-        nargs="+",
-        default=None,
-        help="Source sets to report, e.g. clinvar clinvar,ptv (default: all).",
-    )
-    parser.add_argument(
-        "-o", "--out-prefix", required=True,
-        help="Output prefix: <prefix>_genes_{raw,masked}.tsv.gz.",
-    )
-    parser.add_argument(
-        "-v", "--verbose", action="store_true", help="Debug logging.")
-    return parser
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def _parse_cmd_args(
-    parser: argparse.ArgumentParser, argv: list[str] | None,
-) -> argparse.Namespace:
-    """Parse arguments (`None` = ``sys.argv[1:]``)."""
-    return parser.parse_args(argv)
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def run(args: argparse.Namespace) -> None:
-    """Build, mask and write the overview of the parsed arguments."""
-    run_overview(args.aggregate_prefix, args.out_prefix, args.sources)
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-# ENTRY POINT
-
-
-def main(argv: list[str] | None = None) -> None:
-    """Entry point for the CLI."""
-    parser = _init_cmd_args()
-    args = _parse_cmd_args(parser, argv)
-    run_cli(PROG_NAME, args, run)
-
-
-if __name__ == "__main__":
-    main()

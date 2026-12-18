@@ -2,7 +2,7 @@
 """
 Events and sample size per outcome: UKB, AoU and both together (local).
 
-Reads the carriers x outcomes overview (`FileNames.CARRIER_OUTCOME_OVERVIEW`,
+Reads the carriers x outcomes overview (`File.EVENTS_OVERVIEW`,
 from ``carrier_outcome_overview.py``) and writes one row per outcome
 (`CarrierOutcome.OUTCOMES` order) with, per cohort and for the total:
 the number of cases (``<cohort>_n_cases``) and of samples with outcome and
@@ -27,7 +27,7 @@ import pandas as pd
 from log_tools.emitter import log_info
 from log_tools.setup import runlog_setup
 
-from project_constants import CarrierOutcome, FileNames, Paths, RunlogOrder
+from project_constants import CarrierOutcome, Dir, File, RunlogOrder
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # CONSTANTS
@@ -195,10 +195,10 @@ def _init_cmd_args() -> argparse.ArgumentParser:
         description="Events and sample size per outcome for UKB, AoU and "
         "both together.")
     parser.add_argument(
-        "--overview", type=Path, default=FileNames.CARRIER_OUTCOME_OVERVIEW,
+        "--overview", type=Path, default=File.EVENTS_OVERVIEW,
         help="carrier_outcome_overview.py output (default: %(default)s)")
     parser.add_argument(
-        "--out", type=Path, default=FileNames.OUTCOME_TOTALS,
+        "--out", type=Path, default=File.OUTCOME_TOTALS,
         help="table to write (default: %(default)s)")
     return parser
 
@@ -216,7 +216,7 @@ def main() -> None:
     """Entry point for the CLI."""
     parser = _init_cmd_args()
     args = _parse_cmd_args(parser)
-    with runlog_setup(root=Paths.HERE, order=RunlogOrder.OUTCOME_TOTALS):
+    with runlog_setup(root=Dir.HERE, order=RunlogOrder.OUTCOME_TOTALS):
         write_totals(args.overview, args.out)
 
 

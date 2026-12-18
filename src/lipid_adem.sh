@@ -30,18 +30,16 @@ readonly ROOT="${PROJECT_ROOT}"
 . "${ROOT}"/src/functions.sh
 
 # marvel 0.5.1 (aftermath b2a948d): worktree + env as in
-# docs/marvel_migration_handoff.md, "Snellius to-do" step 1
-readonly MARVEL_HASH="b2a948d"
-readonly MARVEL_ENV="marvel_${MARVEL_HASH}"
-readonly MARVEL_SRC="${HOME}/software/marvel_${MARVEL_HASH}"
-readonly SLURM_ARRAY="${MARVEL_SRC}/resources/workflows/slurm_array.sh"
+# docs/marvel_migration_handoff.md, "Snellius to-do" step 1 (Res)
+readonly MARVEL_ENV="${RES_MARVEL_ENV}"
+readonly SLURM_ARRAY="${RES_SLURM_ARRAY}"
 # extract chunks + the final (aggregate + associate) runs on them
-readonly MARVEL_RUN="${PATHS_MARVEL_RUN}"
+readonly MARVEL_RUN="${DIR_MARVEL_RUN}"
 # APOE diplotype runs (associate only, no chunks)
-readonly MARVEL_APOE_RUN="${PATHS_MARVEL_APOE_RUN}"
+readonly MARVEL_APOE_RUN="${DIR_APOE_RUN}"
 # one row per run, written by create_config.py:
 # analysis, subset, stage (final|associate), prefix, config
-readonly MARVEL_RUNS="${FILENAMES_MARVEL_RUNS}"
+readonly MARVEL_RUNS="${FILE_MARVEL_RUNS}"
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -131,9 +129,10 @@ submit_marvel_runs() {
 # TODO move this to a UKB-specific file
 
 # Files read (2026-10-26):
-# - data/processed/lipids_full_pheno.tsv.gz: FileNames.UKB_PHENO
+# - data/processed/lipids_full_pheno.tsv.gz: File.UKB_PHENO
 #   (create_config.py, apoe_exposure.py, burden_exposure.py),
-#   config/marvel_config.toml and the config/marvel TOMLs
+#   and the config/marvel TOMLs (config/marvel_config.toml is extract
+#   only since 2026-12-18: no phenotypes)
 # - data/processed/pheno_cov.tsv.gz: config/marvel_config_variant.toml
 #   only. Same IDs (502166) and counts as cetp_marvel's pheno_cov.tsv.gz
 #   (checked 2026-10-26); lipids_full_pheno.tsv.gz is it restricted to
@@ -180,10 +179,7 @@ submit_marvel_runs() {
 
 # [snellius] annotate variants for full project; clinvar and vep are skipped
 # when their output exists (-f to redo), select adds the SelectedGoF sites
-"${ROOT}"/src/annotate_variants.sh                                             \
-    -s clinvar,vep,annotate,select                                             \
-    -r "${ROOT}"                                                               \
-    --env var_annot -v
+"${ROOT}"/src/annotate_variants.sh -v clinvar vep annotate select
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -191,9 +187,17 @@ submit_marvel_runs() {
 
 ### All of Us
 
-# [workbench] extract carriers and make overview
-# TODO separate carrier and phenotype stuff
-"${ROOT}"/src/aou_phenotypes.sh
+# variant list with a per-variant source per selected GoF site
+python3 "${ROOT}"/src/selected_variants.py --variants "${FILE_ANNOTATED}"       \
+    --selected "${FILE_SELECTED_VARIANTS}" -o "${FILE_AOU_VARIANTS}" --force
+# [workbench] carriers (reused for the same list and release) and the
+# masked carrier tables (Const.AOU_SHARE_TABLES to tables/)
+"${ROOT}"/src/extract_carriers_aou.sh -v
+# [workbench] once, by hand: draft definitions, review them, save them as
+# File.AOU_DEFS (the script never writes that file)
+#   "${ROOT}"/src/aou_phenotypes.sh draft
+# [workbench] outcomes, measurements and carrier counts per outcome
+"${ROOT}"/src/aou_phenotypes.sh -v extract events
 
 
 ### UK Biobank
@@ -202,18 +206,25 @@ submit_marvel_runs() {
 
 # list full-sample vcf-files for some genes; exclude one of the chr1 genes
 realpath "${ROOT}"/../cetp_marvel/data/temp/*plink*vcf.gz |
-    grep -v PCSK9 > "${FILENAMES_PLINK_GENE_VCFS}"
+    grep -v PCSK9 > "${FILE_PLINK_GENE_VCFS}"
 
-# [snellius] collapse the two forms per variant (no merge on conflict) into
-# data/temp/<GENE>_variant_extraction.tsv.gz
-# TODO if individual data/temp/<GENE>_variants.tsv doe not exist, but data/processed/lipid_variants does, create the individual files anytime the individual ones are needed (not in marvel itself of course, but before marvel submission e.g.)
-"${ROOT}"/src/submit_two_source.sh                                             \
-    -c "${FILENAMES_MARVEL_EXTRACT_CONFIG}"                                    \
-    -p "${FILENAMES_PLINK_GENE_VCFS}"                                          \
-    -P "${RESOURCES_VCF_DIR}/${RESOURCES_VCF_PATTERN}"                         \
-    -R "${RESOURCES_REFERENCE}"                                                \
-    -o "${MARVEL_RUN}" -a "${SLURM_ARRAY}" -e "${MARVEL_ENV}"                 \
-    -m '2023 BCFtools/1.18-GCC-12.3.0'
+# [snellius] extraction list (File.EXTRACT_VARIANTS: Sources.EXTRACT and
+# SelectedGoF sites of File.ANNOTATED, plus original forms) and the marvel
+# extract jobs J1-J3 (submit_two_source.sh, config/marvel_config.toml) into
+# DIR_MARVEL_RUN; -n prints the sbatch commands only. The association runs
+# (submit_marvel_runs below) aggregate these chunks
+"${ROOT}"/src/extract_carriers_ukb.sh -v variants extract
+# [snellius] after J3: _orig check. Per chunk and status, the number of
+# original-form rows (ID _orig); none found or swapped in any chunk -> the
+# _orig rows can go (user decides)
+for chunk in $(sed 's|.*/||; s|\.vcf\.gz$||' \
+    "${DIR_MARVEL_RUN}"/two_source/geno_all.txt); do
+    gzip -dc "${DIR_MARVEL_RUN}/${chunk}.variants.tsv.gz" |
+        awk -F'\t' -v c="${chunk}" '
+            NR == 1 { for (i = 1; i <= NF; i++) col[$i] = i; next }
+            $col["variant"] ~ /_orig[0-9]*$/ { n[$col["status"]]++ }
+            END { for (s in n) print c, s, n[s] }'
+done | awk '{ print; t[$2] += $3 } END { for (s in t) print "total", s, t[s] }'
 
 # [snellius] new marvel TOMLs (config/marvel/<analysis>_<subset>.toml),
 # MARVEL_RUNS and the per-variant list (lipid_variants.tsv minus APOE);
@@ -225,12 +236,8 @@ run_mamba biomed-api "${ROOT}"/src/create_config.py
 ### Variant frequencies
 
 # gnomAD frequencies of all annotated variants (needs internet)
-RUNLOG_LOG_FILE="${PATHS_LOGS}"/annotation_log.md                              \
-    mamba run -n var_annot                                                     \
-    "${ROOT}"/src/gnomad_frequencies.py                                        \
-    --variants "${FILENAMES_ANNOTATED_VARIANTS}"                               \
-    --output "${PATHS_DATA_PROC}"/lipid_gnomad_frequencies.tsv.gz              \
-    --retries 10
+RUNLOG_LOG_FILE="${DIR_LOGS}"/annotation_log.md                                \
+    "${ROOT}"/src/annotate_variants.sh gnomad
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -254,10 +261,10 @@ run_mamba plot-misc "${ROOT}"/src/apoe_genotype_forest.py
 run_mamba biomed-api "${ROOT}"/src/gwas_cat_prep.py
 
 # [snellius] download sumstats of GWAS catalog for the gene regions
-TASKS="${FILENAMES_TASKS_FILE}"
+TASKS="${FILE_TASKS}"
 STEP=10
 N_TASKS=$(( ($(wc -l < "${TASKS}") - 1 + STEP - 1) / STEP ))
-TASK_LOGS="${PATHS_FILTER_TASK_LOGS}"
+TASK_LOGS="${DIR_FILTER_LOGS}"
 mkdir -p "${TASK_LOGS}"
 
 sbatch --array=1-"${N_TASKS}"%20 --partition=rome --cpus-per-task=1        \
@@ -298,7 +305,7 @@ run_mamba biomed-api "${ROOT}"/src/match_variants.py
 # AD sites of matched_variants.tsv.gz. Needs lipid_variants.tsv and
 # matched_variants.tsv.gz
 sbatch --partition=rome --cpus-per-task=1 --mem=8G --time=04:00:00          \
-    --job-name=burden_exposure --output="${PATHS_SRC_LOGS}"/%x_%j.log          \
+    --job-name=burden_exposure --output="${DIR_SRC_LOGS}"/%x_%j.log            \
     --wrap "mamba run --no-capture-output -n prot_misc \
         python ${ROOT}/src/burden_exposure.py --mask-lists"
 
@@ -312,7 +319,7 @@ submit_marvel_runs burden_fb 8 16G 04:00:00
 # burden_exposure_summary.tsv.gz, read by meta_analysis.py and
 # figure_utils.py); streams <prefix>.exposures.tsv.gz in chunks
 sbatch --partition=rome --cpus-per-task=1 --mem=8G --time=01:00:00          \
-    --job-name=burden_summary --output="${PATHS_SRC_LOGS}"/%x_%j.log           \
+    --job-name=burden_summary --output="${DIR_SRC_LOGS}"/%x_%j.log             \
     --wrap "mamba run --no-capture-output -n prot_misc \
         python ${ROOT}/src/burden_exposure.py --summary"
 
@@ -328,7 +335,7 @@ run_mamba var_annot "${ROOT}"/src/combine_carrier_counts.py
 # (CarrierOutcome.SOURCES + selected GoF, het/hom) and outcome
 # (tables/ukb_carrier_events.tsv); streams <prefix>.exposures.tsv.gz
 sbatch --partition=rome --cpus-per-task=1 --mem=8G --time=01:00:00          \
-    --job-name=ukb_carrier_events --output="${PATHS_SRC_LOGS}"/%x_%j.log       \
+    --job-name=ukb_carrier_events --output="${DIR_SRC_LOGS}"/%x_%j.log         \
     --wrap "mamba run --no-capture-output -n prot_misc \
         python ${ROOT}/src/ukb_carrier_events.py"
 # [local] UKB and AoU carriers x outcomes side by side; AoU: copy the masked

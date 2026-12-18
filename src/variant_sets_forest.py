@@ -47,13 +47,13 @@ from matplotlib.backends.backend_pdf import PdfPages
 from pathlib import Path
 from project_constants import (
         Const,
+        Dir,
         FigureColumns as FCols,
         FigureNames as FigNames,
         FigureStyle as FStyle,
         HarmonisedColumns,
         MetaColumns,
         MetaLevel,
-        Paths,
         VariantListColumns,
         )
 
@@ -90,7 +90,7 @@ parser.add_argument('-g', '--genes',
                     'estimate)')
 parser.add_argument('-o', '--out-dir',
                     type = Path,
-                    default = Paths.FIGURES,
+                    default = Dir.FIGURES,
                     help = 'output directory (default: %(default)s)')
 parser.add_argument('-m', '--max-or',
                     type = float,
@@ -313,11 +313,11 @@ def combined_stem(out_dir: Path, label: str, sets: list[str]) -> Path:
     stem : `Path`
         ``forest_variant_sets_<label>_<sets>_by_gene``, in `out_dir` for
         a main-analysis figure (`figure_utils.is_main_figure`), else in
-        its `Paths.FIGURES_SENSITIVITY` subfolder, as `figure_utils.save`.
+        its `Dir.SENSITIVITY` subfolder, as `figure_utils.save`.
     """
     stem = out_dir / f'forest_variant_sets_{label}_{"_".join(sets)}_by_gene'
     if not futils.is_main_figure(stem.name):
-        stem = stem.parent / Paths.FIGURES_SENSITIVITY / stem.name
+        stem = stem.parent / Dir.SENSITIVITY / stem.name
     return stem
 
 
