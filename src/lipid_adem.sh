@@ -188,9 +188,17 @@ submit_marvel_runs() {
 
 ### All of Us
 
-# [workbench] extract carriers and make overview
-# TODO separate carrier and phenotype stuff
-"${ROOT}"/src/aou_phenotypes.sh
+# variant list with a per-variant source per selected GoF site
+python3 "${ROOT}"/src/selected_variants.py --variants "${FILE_ANNOTATED}"       \
+    --selected "${FILE_SELECTED_VARIANTS}" -o "${FILE_AOU_VARIANTS}" --force
+# [workbench] carriers (reused for the same list and release) and the
+# masked carrier tables (Const.AOU_SHARE_TABLES to tables/)
+"${ROOT}"/src/extract_carriers_aou.sh -v
+# [workbench] once, by hand: draft definitions, review them, save them as
+# File.AOU_DEFS (the script never writes that file)
+#   "${ROOT}"/src/aou_phenotypes.sh draft
+# [workbench] outcomes, measurements and carrier counts per outcome
+"${ROOT}"/src/aou_phenotypes.sh -v extract events
 
 
 ### UK Biobank

@@ -2,20 +2,14 @@
 """
 Per-variant carrier list with annotation, from aou-aggregate.
 
-Keeps the variants of ``<prefix>.aggregate_variants.tsv.gz`` with
-``n_carriers`` > 0 and adds, per source, its annotation fields
-(`SOURCE_FIELDS`) from the var_annot annotation; distinct values
-of one variant are joined with `JOIN`. Writes:
-
-- ``<out>_variants_raw.tsv.gz``: raw counts; stays in the workspace.
-- ``<out>_variants_masked.tsv.gz``: masked per variant
-  (`mask_variant_row`); annotation fields are not masked.
-
-``--sources`` keeps the variants with one of the given sources (sets are
-split) and adds only their fields. A kept variant without an annotation row
-for one of those sources is an error. Ported from rv_gen (adapted from
-arrhythmarvel). Pandas only; copy next to ``aou_functions.py`` on
-Workbench.
+Library of ``carrier_tables.py``: keeps the variants of
+``<prefix>.aggregate_variants.tsv.gz`` with ``n_carriers`` > 0 and adds,
+per source, its annotation fields (`SOURCE_FIELDS`) from the variant
+list; distinct values of one variant are joined with `JOIN`. A kept
+variant without an annotation row for one of its sources is an error.
+`mask_variant_row` holds the per-variant masking rules, the seed of the
+joint masking. Ported from rv_gen (adapted from arrhythmarvel). Pandas
+only. Identical in lipid_adem and rv_gen.
 """
 
 
@@ -24,7 +18,6 @@ Workbench.
 
 from __future__ import annotations
 
-import argparse
 import logging
 from pathlib import Path
 
@@ -36,13 +29,10 @@ from aou_functions import (
     SECONDARY_LABEL,
     SOURCE_SEP,
     SOURCES_COL,
-    VARIANTS_SUFFIX,
     AouError,
     is_small,
-    run_cli,
-    write_all,
 )
-from selected_variants import SELECTED_SOURCE, is_genotype_source
+from genotype_sources import SELECTED_SOURCE, is_genotype_source
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # CONSTANTS
@@ -79,6 +69,7 @@ SOURCE_FIELDS: dict[str, tuple[str, ...]] = {
         "rcv_review_status",
         "review_stars",
         "rcv_condition",
+        "condition_group",
         "rcv_molecular_consequence",
     ),
     "ptv": (
@@ -102,6 +93,8 @@ SOURCE_FIELDS: dict[str, tuple[str, ...]] = {
     # also used by their per-variant sources (`_field_key`)
     "selectedgof": (),
 }
+# fields only some projects annotate (rv_gen): left out when missing
+OPTIONAL_FIELDS: frozenset[str] = frozenset({"condition_group"})
 # separator of distinct values within one cell
 JOIN: str = "; "
 RAW_SUFFIX: str = "variants_raw.tsv.gz"
@@ -216,7 +209,7 @@ def restrict_sources(
 def _field_key(source: str) -> str:
     """Return the `SOURCE_FIELDS` key of a lower-case source.
 
-    A per-variant source (``selectedgof_<rsid>``, selected_variants.py)
+    A per-variant source (``selectedgof_<rsid>``, genotype_sources.py)
     has the fields of ``selectedgof``; any other source is its own key.
     """
     if is_genotype_source(source):
@@ -225,6 +218,15 @@ def _field_key(source: str) -> str:
 
 
 
+def _fields(annotation: pd.DataFrame, source: str) -> list[str]:
+    """`SOURCE_FIELDS` of a source, without absent `OPTIONAL_FIELDS`."""
+    return [
+        f for f in SOURCE_FIELDS[_field_key(source)]
+        if f in annotation.columns or f not in OPTIONAL_FIELDS
+    ]
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def _distinct(values: pd.Series) -> str:
     """Join the distinct non-empty values, in order of first appearance."""
     seen = dict.fromkeys(v for v in values if v != "")
@@ -257,7 +259,7 @@ def collapse_source(annotation: pd.DataFrame, source: str) -> pd.DataFrame:
             strict=True,
         )
     ]
-    fields = list(SOURCE_FIELDS[_field_key(source)])
+    fields = _fields(annotation, source)
     out = rows[fields].assign(**{KEY_COL: keys})
     return out.groupby(KEY_COL, sort=False)[fields].agg(_distinct)
 
@@ -306,7 +308,7 @@ def carriers_table(
     field_sources = sorted(
         set(field_sources), key=lambda s: (order.index(_field_key(s)), s)
     )
-    needed = [f for s in field_sources for f in SOURCE_FIELDS[_field_key(s)]]
+    needed = [f for s in field_sources for f in _fields(annotation, s)]
     missing = [c for c in needed if c not in annotation.columns]
     if missing:
         raise CarriersError(
@@ -396,24 +398,6 @@ def mask_variant_row(row: pd.Series) -> dict[str, object]:
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def mask_variants(table: pd.DataFrame) -> pd.DataFrame:
-    """Mask the carrier table row by row (see `mask_variant_row`).
-
-    Parameters
-    ----------
-    table : `pd.DataFrame`
-        Output of `carriers_table` (raw counts).
-
-    Returns
-    -------
-    masked : `pd.DataFrame`
-        A copy with the same rows and columns; masked cells hold strings.
-    """
-    rows = [mask_variant_row(r) for _, r in table.iterrows()]
-    return pd.DataFrame(rows, columns=list(table.columns))
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # READING AND WRITING
 
 
@@ -444,115 +428,3 @@ def read_tsv(path: Path, required: tuple[str, ...]) -> pd.DataFrame:
     if missing:
         raise CarriersError(f"{path}: missing column(s) {', '.join(missing)}")
     return table
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def run_carriers(
-    prefix: str,
-    annotation_path: Path,
-    out_prefix: str,
-    source_sets: list[str] | None,
-) -> dict[str, Path]:
-    """Build, mask and write the carrier list.
-
-    Parameters
-    ----------
-    prefix : `str`
-        ``-o`` prefix of the `aggregate` run.
-    annotation_path : `Path`
-        var_annot annotation.
-    out_prefix : `str`
-        Output prefix.
-    source_sets : `list` [`str`] or `None`
-        Source sets to keep (`None`: all).
-
-    Returns
-    -------
-    written : `dict` [`str`, `Path`]
-        ``raw`` and ``masked`` paths.
-
-    Raises
-    ------
-    CarriersError
-        If an input is missing, malformed or not annotated.
-    """
-    variants = read_tsv(Path(f"{prefix}.{VARIANTS_SUFFIX}"), VARIANT_REQUIRED)
-    annotation = read_tsv(
-        annotation_path,
-        (ANNOT_CHR, ANNOT_POS, ANNOT_REF, ANNOT_ALT, ANNOT_SOURCE),
-    )
-    raw = carriers_table(variants, annotation, wanted_sources(source_sets))
-    _LOG.info("%d of %d variants have carriers", len(raw), len(variants))
-    masked = mask_variants(raw)
-    written = {
-        "raw": Path(f"{out_prefix}_{RAW_SUFFIX}"),
-        "masked": Path(f"{out_prefix}_{MASKED_SUFFIX}"),
-    }
-    write_all({written["raw"]: raw, written["masked"]: masked})
-    return written
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-# CLI
-
-
-def _init_cmd_args() -> argparse.ArgumentParser:
-    """Create and configure the argument parser."""
-    parser = argparse.ArgumentParser(
-        description=__doc__.strip().split("\n\n")[0]
-    )
-    parser.add_argument(
-        "--aggregate-prefix",
-        required=True,
-        help="-o[.<label>] prefix of the aou-aggregate run (local).",
-    )
-    parser.add_argument(
-        "--annotation",
-        type=Path,
-        required=True,
-        help="var_annot annotation, e.g. lipid_varannot_variants.tsv.gz.",
-    )
-    parser.add_argument(
-        "--sources",
-        nargs="+",
-        default=None,
-        help="Keep variants with one of these sources; source sets are "
-        "split, e.g. clinvar clinvar,ptv (default: all).",
-    )
-    parser.add_argument(
-        "-o", "--out-prefix", required=True,
-        help="Output prefix: <prefix>_variants_{raw,masked}.tsv.gz.",
-    )
-    parser.add_argument(
-        "-v", "--verbose", action="store_true", help="Debug logging.")
-    return parser
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def _parse_cmd_args(
-    parser: argparse.ArgumentParser, argv: list[str] | None,
-) -> argparse.Namespace:
-    """Parse arguments (`None` = ``sys.argv[1:]``)."""
-    return parser.parse_args(argv)
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-def run(args: argparse.Namespace) -> None:
-    """Build, mask and write the carrier list of the parsed arguments."""
-    run_carriers(args.aggregate_prefix, args.annotation, args.out_prefix,
-                 args.sources)
-
-
-# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-# ENTRY POINT
-
-
-def main(argv: list[str] | None = None) -> None:
-    """Entry point for the CLI."""
-    parser = _init_cmd_args()
-    args = _parse_cmd_args(parser, argv)
-    run_cli(PROG_NAME, args, run)
-
-
-if __name__ == "__main__":
-    main()

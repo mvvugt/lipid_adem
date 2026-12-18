@@ -1,174 +1,213 @@
 #!/usr/bin/env bash
-
-
+# Runs in the AoU Workbench app; needs aou_tools, shflags, bash-helpers and
+# log_tools (runlog-tools) on PATH. Identical in lipid_adem, rv_gen and
+# arrhythmarvel; the outcome rules (aou_events.py), the carrier counts
+# (aou_carrier_events.py) and the optional measurement steps
+# (aou_measurements.sh) are each project's own.
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 USAGE=$(cat <<EOF
 ====== aou_phenotypes ======
 
-Manual run of AoU phenotype definitions and extraction.
+All of Us (AoU) outcomes and carrier counts per outcome. Steps:
 
-USAGE: $(basename "$0") [-r REPO] [-w WB_DIR] [-t TMP_DIR] [-v]
+  draft    aou-concepts search on File.AOU_CONCEPTS -> the draft
+           definitions <definitions>_draft.tsv next to File.AOU_DEFS.
+           Never writes File.AOU_DEFS: review the draft by hand (include /
+           exclude, cut -f1-7) and save it as File.AOU_DEFS yourself
+  extract  aou-concepts check and aou-phenotype on the reviewed
+           File.AOU_DEFS -> WB_DIR/data/raw/aou_pheno.* (person-level)
+  events   aou_events.py (outcome rules of this project), the
+           measurement steps, then aou_carrier_events.py on the carriers
+           of extract_carriers_aou.sh (WB_DIR/data/processed/aou_tables/
+           aou.aggregate.tsv.gz)
 
-WB_DIR mirrors the repo layout for sensitive data (person-level files);
-only masked tables go to REPO.
+Default: extract events. Without the reviewed File.AOU_DEFS, extract and
+events stop. Person-level files only go to the mounted workspace bucket
+(WB_DIR, ~/workspace/workspace-bucket/<Const.AOU_PROJECT>); the masked
+reports go to OUTPUT (default: DIR_TEMP/aou_pheno). Check them before
+anything leaves the workspace.
 
+USAGE: $(basename "$0") [-r ROOT] [-w WB_DIR] [-o OUTPUT] [-c CUTOFF] [-v]
+       [draft] [extract] [events]
 EOF
 )
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # SETUP
-# TODO model after lipid_adem.sh, so it can be run (no manual running)
 
+# shellcheck disable=SC1091  # on PATH, resolved at runtime
 . shflags
-
-DEFINE_string 'repo' "${HOME}/repos/lipid_adem" 'Repo directory of the project' 'r'
-DEFINE_string 'wb_dir' "${HOME}/workspace/workspace-bucket/lipid_adem" \
-    'Project dir on workbench (repo mirror, for sensitive data)' 'w'
-DEFINE_string 'tmp_dir' '' \
-    'Override base dir for temporary working dir' 't'
+DEFINE_string 'root' '' 'Project root (default: repo of this script)' 'r'
+DEFINE_string 'wb_dir' '' \
+    'Mounted project folder (default: ~/workspace/workspace-bucket/<project>)'\
+    'w'
+DEFINE_string 'output' '' 'Masked reports (default: DIR_TEMP/aou_pheno)' 'o'
+DEFINE_string 'cutoff' '2025-01-01' 'CDR data cutoff (YYYY-MM-DD)' 'c'
+# shellcheck disable=SC2034,SC2016  # read by bh_init.sh; literal $TMPDIR
+DEFINE_string 'tmp_dir' '' 'Base of the working dir (default: $TMPDIR)' 't'
+# shellcheck disable=SC2034  # read by bh_init.sh
 DEFINE_boolean 'verbose' false 'Print more output' 'v'
-
-FLAGS_HELP="$USAGE"
-
-# parse arguments
+# shellcheck disable=SC2034  # read by shflags
+FLAGS_HELP="${USAGE}"
 FLAGS "$@" || exit $?
 eval set -- "${FLAGS_ARGV}"
+STEPS=("$@")
+if (( ${#STEPS[@]} == 0 )); then
+    STEPS=(extract events)
+fi
 
-# *** IMPORTANT *** - This must be done after shflags has finished
+# shellcheck disable=SC2034  # read by bh_init.sh
+TEMPLATE="aou_phenotypes.XXXXXX"
+# shellcheck disable=SC2034  # read by bh_init.sh
 VERBOSE_TO_STDERR=1
+# shellcheck disable=SC1091  # on PATH, resolved at runtime
 . bh_init.sh
-
 echo_prog_name "$0"
-set_verbose_arg
-
-# constants of the repo (-r): sets PROJECT_ROOT
 # shellcheck disable=SC1091  # on PATH, resolved at runtime
 . bh_constants.sh
-bh_source_constants "${FLAGS_repo}/src/project_constants.sh"
-REPO="${PROJECT_ROOT}"
-WB_DIR="${FLAGS_wb_dir}"
-# the repo's data directories, mirrored in WB_DIR and WORKING_DIR
-WB_RAW="${WB_DIR}${DIR_RAW#"${PROJECT_ROOT}"}"
-WB_PROC="${WB_DIR}${DIR_PROC#"${PROJECT_ROOT}"}"
-WORK_RAW="${WORKING_DIR}${DIR_RAW#"${PROJECT_ROOT}"}"
-WORK_TEMP="${WORKING_DIR}${DIR_TEMP#"${PROJECT_ROOT}"}"
-WORK_PROC="${WORKING_DIR}${DIR_PROC#"${PROJECT_ROOT}"}"
+SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+readonly SRC_DIR
+if [[ -n "${FLAGS_root}" ]]; then
+    bh_source_constants "${FLAGS_root}/src/project_constants.sh"
+else
+    bh_source_constants "${SRC_DIR}/project_constants.sh"
+fi
+readonly ROOT="${PROJECT_ROOT}"
+readonly MOUNT="${HOME}/workspace/workspace-bucket"
+readonly WB_DIR="${FLAGS_wb_dir:-${MOUNT}/${CONST_AOU_PROJECT}}"
+readonly OUTPUT="${FLAGS_output:-${DIR_TEMP}/aou_pheno}"
+readonly DEFINITIONS="${FILE_AOU_DEFS}"
+readonly DRAFT="${DEFINITIONS%.tsv}_draft.tsv"
+readonly SAMPLES="${MOUNT}/${CONST_AOU_SAMPLES}"
+readonly PHENO="${WB_DIR}/data/raw/aou_pheno"
+readonly EVENTS="${WB_DIR}/data/processed/aou_events.tsv.gz"
+readonly CARRIERS="${WB_DIR}/data/processed/aou_tables/aou.aggregate.tsv.gz"
+readonly LOG_NAME="aou_phenotypes_log.md"
 
-# Use the project root already given via -w/--wb_dir as RUN_LOG.md's home.
-export RUNLOG_ROOT="${WB_DIR}"
+# the log can hold AoU data: written outside the project, saved to WB_DIR
+export RUNLOG_ROOT="${ROOT}"
+export RUNLOG_LOG_FILE="${WORKING_DIR}/${LOG_NAME}"
 # shellcheck disable=SC1090  # resolved at runtime via console script
 source "$(runlog-setup-path)"
 runlog_setup
 
-# fail if any command fails
 set -euo pipefail
 
-# Chain runlog's teardown (writes RUN_LOG.md) with bh_init.sh's clean_exit
+# runlog's teardown, the log copy, then bh_init.sh's clean_exit
 _combined_exit_trap() {
     local exit_code="$?"
-    # set -e still applies inside the trap: without this, a failing exit
-    # code makes the subshell below abort the trap before clean_exit runs.
     set +e
     _runlog_teardown "${exit_code}"
+    if [[ -d "${WB_DIR}" ]] && mkdir -p "${WB_DIR}/logs"; then
+        cp "${RUNLOG_LOG_FILE}" "${WB_DIR}/logs/${LOG_NAME}"
+    fi
     ( exit "${exit_code}" )
     clean_exit
 }
 trap '_combined_exit_trap' EXIT
 
+# true (0) if step $1 was asked for
+has_step() {
+    [[ " ${STEPS[*]} " == *" ${1:?Error: step required} "* ]]
+}
+
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # CHECKS
 
-check_dir_readable "${REPO}"
-# mirror the repo's directories (not hidden ones) in WB_DIR, if not yet done
-while IFS= read -r dir; do
-    mkdir -p "${WB_DIR}/${dir}"
-done < <(cd "${REPO}" && find . -type d -not -path '*/.*')
-mkdir -p "${OUTPUT}"
-check_dir_writable "${OUTPUT}"
-log_info "using repo directory: ${REPO}"
-log_info "working directory (temporary): ${WORKING_DIR}"
-log_info "results will be moved to on success: ${WB_DIR}"
+for step in "${STEPS[@]}"; do
+    case "${step}" in
+        draft|extract|events) ;;
+        *) log_error "unknown step '${step}' (draft, extract, events)"
+            exit 1 ;;
+    esac
+done
+if [[ ! -d "${MOUNT}" ]] || { command -v mountpoint > /dev/null           \
+    && ! mountpoint -q "${MOUNT}"; }; then
+    log_error "workspace bucket not mounted at ${MOUNT}: mount it in the" \
+        "Workbench app first (person-level files may only go there)"
+    exit 1
+fi
+if { has_step extract || has_step events; } && [[ ! -s "${DEFINITIONS}" ]]
+then
+    log_error "no reviewed definitions: ${DEFINITIONS}. Run the draft step," \
+        "review ${DRAFT} by hand and save it as ${DEFINITIONS}"
+    exit 1
+fi
+mkdir -p "${WB_DIR}/data/raw" "${WB_DIR}/data/processed" "${OUTPUT}"
+verbose_args=()
+if [[ "${FLAGS_verbose}" -eq "${FLAGS_TRUE}" ]]; then
+    verbose_args=(-v)
+fi
+init_exports="$(aou-init)"
+eval "${init_exports}"
+: "${WORKSPACE_CDR:?Error: not set by aou-init}"
+log_info "steps: ${STEPS[*]}; definitions: ${DEFINITIONS}"
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-# START
+# DRAFT
 
-# TODO first make sure aou-tools is present
-# TODO make sure init is only run if was not yet done before
-out="$(aou-init)" && eval "$out"
-# create AoU WGS sample list
-aou-samples -v
+if has_step draft; then
+    log_stage "draft definitions (review by hand)"
+    check_file_readable "${FILE_AOU_CONCEPTS}"
+    aou-concepts search --spec "${FILE_AOU_CONCEPTS}"                         \
+        --out-prefix "${WORKING_DIR}/aou_search"
+    MOVE_FROM+=("${WORKING_DIR}/aou_search_draft.tsv")
+    MOVE_TO+=("${DRAFT}")
+    log_info "draft: ${DRAFT}; reviewed file stays: ${DEFINITIONS}"
+fi
 
-# match existing AoU disease codes to proposed ones (--dry-run for estimate)
-log_info "matching codes"
-aou-concepts search                                                            \
-    --spec "${FILE_AOU_CONCEPTS}"                                              \
-    --out-prefix "${WORK_TEMP}"/aou_search
 
-# TODO update with correct / more concise explanation
-# review draft (data/temp/aou_search_draft.tsv), noting in "include" column":
-#   - "include" if code should be used
-#   - "exclude" if people with only that code should not be included
-#   - remove rows that should not be excluded
-# reduce file to necessary columns and move to repo
-cut -f1-7 "${WORK_TEMP}"/aou_search_draft.tsv > "${FILE_AOU_DEFS}"
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+# EXTRACT
 
-# check that file is correct input and extract the phenotypes
-aou-concepts check                                                             \
-    --definitions "${FILE_AOU_DEFS}"                                           \
-    --out-prefix "${WORK_RAW}"/aou_pheno
+if has_step extract; then
+    log_stage "concepts check and aou-phenotype"
+    aou-concepts check --definitions "${DEFINITIONS}"                         \
+        --out-prefix "${WORKING_DIR}/aou_pheno_check" --force
+    aou-phenotype --definitions "${DEFINITIONS}" --out-prefix "${PHENO}"
+fi
 
-aou-phenotype \
-    --definitions "${FILE_AOU_DEFS}"                                           \
-    --out-prefix "${WORK_RAW}"/aou_pheno
 
-# QC on resulting output
-python "${REPO}"/src/aou_measurements_qc.py                                    \
-    --measurements "${WORK_RAW}"/aou_pheno.measurements.tsv.gz                 \
-    --out-prefix "${DIR_RAW}"/aou_meas_qc                                      \
-    --cleaned-out "${WORK_PROC}"/aou_measurements_clean.tsv.gz
-python "${REPO}"/src/aou_events.py                                             \
-    --conditions "${WORK_RAW}"/aou_pheno.conditions.tsv.gz                     \
-    --persons "${WORK_RAW}"/aou_pheno.persons.tsv.gz                           \
-    --cdr-cutoff 2025-01-01                                                    \
-    --out-prefix "${DIR_TEMP}"/aou_events                                      \
-    --events-out "${WORK_PROC}"/aou_events.tsv.gz
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+# EVENTS
 
-# process measurements
-python "${REPO}"/src/aou_measurements_inspect.py                               \
-    --measurements "${WORK_RAW}"/aou_pheno.measurements.tsv.gz                 \
-    --phenotype LDL_C APOA1 --out-prefix "${DIR_TEMP}"/aou_meas_inspect
-
-# aggregate and separate selected variants
-VARIANTS="${FILE_ANNOTATED}"
-AOU_VARIANTS="${WB_PROC}/lipid_varannot_aou_variants.tsv.gz"
-python "${REPO}"/src/selected_variants.py --variants "${VARIANTS}"          \
-    --selected "${FILE_SELECTED_VARIANTS}"                                     \
-    -o "${AOU_VARIANTS}" --force
-
-# TODO move all constants to the top (or separate file?)
-CARRIER_NAME="lipid_varannot"
-CARRIERS_PREFIX="${WB_RAW}"
-SAMPLES="${HOME}/workspace/workspace-bucket/genetics/aou_v9_wgs_samples.tsv.gz"
-"${REPO}"/src/run_overview.sh -i "${AOU_VARIANTS}" -a "${AOU_VARIANTS}"        \
-    -c "${CARRIERS_PREFIX}/${CARRIER_NAME}"                                    \
-    -o "${WB_PROC}"/aou_carriers                                               \
-    -M "${DIR_PROC}"/aou_carriers                                              \
-    -n "${CARRIER_NAME}" -l label -m 'am,ptv' -S "${SAMPLES}" -q -k -v
-
-# outcome counts by carrier status. Population: EHR + WGS data available
-AOU_CARRIERS="${WB_PROC}/aou_carriers/"\
-"${CARRIER_NAME}.lipids.aggregate.tsv.gz"
-python "${REPO}"/src/aou_carrier_events.py                                     \
-    --events "${WB_PROC}"/aou_events.tsv.gz                                    \
-    --samples "${SAMPLES}"                                                     \
-    --carriers "${AOU_CARRIERS}"                                               \
-    --out-prefix "${DIR_TEMP}"/aou_carrier_events --force
-
-# TODO remove or modify if useful
-# Register each finished result to be moved into OUTPUT once the whole
-# script has completed without error.
-MOVE_FROM+=("${WORKING_DIR}/")
-MOVE_TO+=("${OUTPUT}/result.tsv")
+if has_step events; then
+    log_stage "events"
+    check_file_readable "${PHENO}.conditions.tsv.gz"
+    check_file_readable "${CARRIERS}"
+    check_file_readable "${SAMPLES}"
+    python3 "${SRC_DIR}/aou_events.py"                                        \
+        --conditions "${PHENO}.conditions.tsv.gz"                             \
+        --persons "${PHENO}.persons.tsv.gz"                                   \
+        --cdr-cutoff "${FLAGS_cutoff}"                                        \
+        --out-prefix "${OUTPUT}/aou_events"                                   \
+        --events-out "${EVENTS}" --force "${verbose_args[@]}"
+    if [[ -x "${SRC_DIR}/aou_measurements.sh" ]]; then
+        # the project's own measurement steps (person-level to WB_DIR)
+        "${SRC_DIR}/aou_measurements.sh" "${PHENO}" "${WB_DIR}" "${OUTPUT}"
+    fi
+    log_stage "carrier counts per outcome"
+    python3 "${SRC_DIR}/aou_carrier_events.py"                                \
+        --events "${EVENTS}" --samples "${SAMPLES}" --carriers "${CARRIERS}"  \
+        --out-prefix "${WORKING_DIR}/aou_carrier_events" --force              \
+        "${verbose_args[@]}"
+    # raw counts stay in the bucket; masked counts (and totals, where the
+    # project writes them) to OUTPUT, by name
+    for name in counts_raw counts samples; do
+        file="${WORKING_DIR}/aou_carrier_events_${name}.tsv"
+        if [[ ! -f "${file}" ]]; then
+            continue
+        fi
+        MOVE_FROM+=("${file}")
+        if [[ "${name}" == "counts_raw" ]]; then
+            MOVE_TO+=("${WB_DIR}/data/processed/$(basename "${file}")")
+        else
+            MOVE_TO+=("${OUTPUT}/$(basename "${file}")")
+        fi
+    done
+    check_file_readable "${WORKING_DIR}/aou_carrier_events_counts.tsv"
+fi
+log_info "done: masked reports to ${OUTPUT}"

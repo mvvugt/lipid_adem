@@ -119,6 +119,17 @@ class Const:
     # genes dropped from annotation, meta-analysis and figures (APOE: tables
     # pre-2026-10-08)
     EXCLUDED_GENES: tuple[str, ...] = ("APOE",)
+    # AoU (extract_carriers_aou.sh): this project's folder in the workspace
+    # bucket (mounted at ~/workspace/workspace-bucket/<AOU_PROJECT>), the
+    # WGS samples file shared by the projects (relative to the mount) and
+    # the masked tables that may leave the workspace (copied by name)
+    AOU_PROJECT: str = "lipid_adem"
+    AOU_SAMPLES: str = "genetics/aou_v9_wgs_samples.tsv.gz"
+    AOU_SHARE_TABLES: tuple[str, ...] = (
+        "lipid_adem_genes_masked.tsv.gz",
+        "lipid_adem_genes_qc_masked.tsv.gz",
+        "lipid_adem_variants_masked.tsv.gz",
+    )
 
 
 class Ukb:
@@ -1418,6 +1429,9 @@ class File:
     # single GoF variants forced into the list and reported one by one
     # (`SELECTED_GOF_VARIANT_SOURCE`; sites and names only, committed)
     SELECTED_VARIANTS: Path = Dir.RAW / "selected_variants.tsv"
+    # AoU variant list: File.ANNOTATED with a per-variant source per
+    # selected variant (selected_variants.py; extract_carriers_aou.sh -i)
+    AOU_VARIANTS: Path = Dir.PROC / "lipid_varannot_aou_variants.tsv.gz"
     VARIANT_LIST: Path = Dir.TEMP / "{gene}_variants.tsv"
     # curated gene x ClinVar condition -> `ClinVarDirection`
     CLINVAR_DIRECTION: Path = (
