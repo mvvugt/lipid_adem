@@ -70,6 +70,14 @@ class Res:
     VEP_EXTRACT: str = (
         "/gpfs/home6/mvanvugt/software/var_annot/scripts/vep_extract.sh"
     )
+    # marvel 0.5.1 (b2a948d): mamba env, its slurm_array.sh, and the
+    # bcftools module of the VEP fallback (extract_carriers_ukb.sh)
+    MARVEL_ENV: str = "marvel_b2a948d"
+    SLURM_ARRAY: str = (
+        "/gpfs/home6/mvanvugt/software/marvel_b2a948d/resources/workflows/"
+        "slurm_array.sh"
+    )
+    BCFTOOLS_MODULES: str = "2023 BCFtools/1.18-GCC-12.3.0"
 
 
 class Sources:
@@ -1394,9 +1402,15 @@ class File:
     AOU_DEFS: Path = (
         Dir.HERE / "config" / "aou_phenotype_definitions.tsv"
     )
-    # marvel extraction: config and full-sample VCFs (submit_two_source.sh)
+    # UKB marvel extraction (extract_carriers_ukb.sh): extract-only config,
+    # full-sample gene VCFs (one per line) and the variant list, one row
+    # per site x gene of `Sources.EXTRACT` (extract_variants.py; sites
+    # only). The config's `input.variants` must point to `EXTRACT_VARIANTS`
     EXTRACT_CONFIG: Path = Dir.HERE / "config" / "marvel_config.toml"
     PLINK_GENE_VCFS: Path = Dir.RAW / "plink_gene_vcfs.txt"
+    EXTRACT_VARIANTS: Path = (
+        Dir.PROC / "lipid_varannot_extract_variants.tsv.gz"
+    )
     ICD_CODES: Path = Dir.RAW / "icd_codes.txt"
     EFO_UKB_MAPPING: Path = Dir.RAW / "efo_ukb_master_mapping.tsv"
     FINNGEN_MANIFEST: Path = Dir.RAW / "finngen_r13_manifest.tsv"

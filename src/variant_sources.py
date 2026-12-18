@@ -31,6 +31,14 @@ from project_constants import Sources
 
 # every source the annotation can make
 KNOWN_SOURCES: tuple[str, ...] = ("clinvar", "ptv", "am", "gof")
+# `source` label of the annotated list (var_annot) -> source name; var_annot
+# runs the PTV source as its `vep` step and labels it with the VEP set name
+SOURCE_LABELS: dict[str, str] = {
+    "ClinVar": "clinvar",
+    "PTV": "ptv",
+    "AM": "am",
+    "GoF": "gof",
+}
 # sources that are only analysed alone
 NEVER_COMBINED: frozenset[str] = frozenset({"gof"})
 # gene list columns every project has; `mechanism`, `phenotype` and other
@@ -165,6 +173,34 @@ def source_groups(sources: Sequence[str]) -> tuple[tuple[str, ...], ...]:
     for size in range(2, len(mixable) + 1):
         groups += [tuple(sorted(g)) for g in combinations(mixable, size)]
     return tuple(groups)
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+def label_source(label: str) -> str:
+    """Return the source name of a `source` label of the annotated list.
+
+    Parameters
+    ----------
+    label : `str`
+        Value of the `source` column, e.g. ``"PTV"``.
+
+    Returns
+    -------
+    source : `str`
+        The name used in `project_constants.Sources`, e.g. ``"ptv"``.
+
+    Raises
+    ------
+    SourceError
+        If the label is not in `SOURCE_LABELS`.
+    """
+    try:
+        return SOURCE_LABELS[label]
+    except KeyError:
+        raise SourceError(
+            f"unknown source label '{label}'; known: "
+            f"{', '.join(SOURCE_LABELS)}"
+        ) from None
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

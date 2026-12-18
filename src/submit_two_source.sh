@@ -23,7 +23,9 @@
 #      split and left-aligned
 #   J3 slurm_array.sh extract, one task per prepared VEP chunk
 #      (aftercorr:J2: task i starts as soon as prep task i is done)
-#   J4 slurm_array.sh --stage final, aggregate + associate (afterok:J3)
+# Extraction only: aggregate + associate run later, per association TOML,
+# with slurm_array.sh --stage final on OUTPUT/two_source/geno_all.txt
+# (lipid_adem.sh, submit_marvel_runs).
 #
 # NOTE on resources: the #SBATCH lines above are for J2 (vep_prep); the
 # submit stage passes every job's resources on the sbatch command line.
@@ -44,13 +46,13 @@ USAGE=$(cat <<EOF
 
 Extract variants with MARVELous from PLINK gene VCFs (all individuals)
 with a VEP VCF fallback (a subset of the individuals). Run on the login
-node; it submits four dependent jobs (see the header of this script).
+node; it submits three dependent jobs (see the header of this script).
 
     ./submit_two_source.sh -c config.toml -p plink_gene_vcfs.txt \\
         -P '/path/to/vep/chr{chrom}.vep.vcf.gz' -R ref.fa \\
         -o /path/to/run_outdir -a /path/to/slurm_array.sh [--dry_run]
 
--c: start from config.toml next to this script (fill its <PLACEHOLDER>s).
+-c: an extract-only TOML (no [[tests]]), e.g. config/marvel_config.toml.
 -p: one gene VCF per line (indexed). -P: the VEP path with {chrom}, which
 is replaced by each chromosome of the variant list without "chr" (e.g.
 1, X). marvelous and python come from the mamba env -e (default marvel;
@@ -99,7 +101,7 @@ DEFINE_string 'prep_dir' \
 DEFINE_integer 'pad' 250 'bp around each VEP target (un-normalised indels)' 'x'
 DEFINE_string 'slurm_array' \
     '<MARVEL_REPO>/resources/workflows/slurm_array.sh' \
-    'Path to slurm_array.sh (extract and final jobs)' 'a'
+    'Path to slurm_array.sh (extract jobs)' 'a'
 DEFINE_string 'env' 'marvel' 'Mamba/conda env (name or prefix) with marvel' 'e'
 DEFINE_string 'image' '' 'Apptainer .sif to run marvelous/python in' 'i'
 DEFINE_string 'bind' '' 'Extra Apptainer binds (data dirs), comma separated' 'b'
@@ -112,9 +114,6 @@ DEFINE_string 'extract_time' '01:00:00' 'Walltime per extract task' 'T'
 DEFINE_string 'extract_mem' '4G' 'Memory per extract task' 'M'
 DEFINE_string 'prep_time' '00:30:00' 'Walltime per vep_prep task' 'u'
 DEFINE_string 'prep_mem' '2G' 'Memory per vep_prep task' 'U'
-DEFINE_integer 'final_cpus' 4 'Cores (and --n_jobs) of the final job' 'n'
-DEFINE_string 'final_mem' '16G' 'Memory of the final job' 'N'
-DEFINE_string 'final_time' '04:00:00' 'Walltime of the final job' 'W'
 DEFINE_boolean 'dry_run' false 'Print the sbatch commands, submit nothing' 'D'
 
 FLAGS_HELP="$USAGE"
@@ -486,7 +485,8 @@ submit() {
 # -----------------------------------------------------------------------
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # Submit stage: check inputs, write the chunk lists to
-# OUTPUT/two_source/ and submit J1 -> J2 -> J3 -> J4.
+# OUTPUT/two_source/ and submit J1 -> J2 -> J3. geno_all.txt (plink +
+# VEP chunks) is for the later aggregate + associate runs.
 #
 # Parameters
 # ----------
@@ -501,7 +501,7 @@ submit() {
 run_submit() {
     local -a labels=() missing=() common=() passthru=() array_opts=()
     local -a prep_opts=()
-    local label vep geno n_plink n_chrom j1 j2 j3 j4
+    local label vep geno n_plink n_chrom j1 j2 j3
     local run_dir="${OUTPUT}/two_source"
     local log_dir="${run_dir}/logs"
     local slurm_array path
@@ -586,16 +586,10 @@ run_submit() {
         --job-name=mv_vep --array="1-${n_chrom}%${FLAGS_max_parallel}" \
         --dependency="aftercorr:${j2}" \
         "${slurm_array}" "${passthru[@]}" -g "${run_dir}/geno_vep.txt")"
-    j4="$(submit J4 "${common[@]}" --cpus-per-task="${FLAGS_final_cpus}" \
-        --time="${FLAGS_final_time}" --mem="${FLAGS_final_mem}" \
-        --output="${log_dir}/%x_%j.log" --job-name=mv_final \
-        --dependency="afterok:${j3}" \
-        "${slurm_array}" "${passthru[@]}" -g "${run_dir}/geno_all.txt" \
-        -s final -n "${FLAGS_final_cpus}")"
     printf '%s\t%s\n' stage job_id plink_extract "${j1}" vep_prep "${j2}" \
-        vep_extract "${j3}" final "${j4}" > "${run_dir}/jobs.tsv"
-    log_info "submitted: J1 ${j1}, J2 ${j2}, J3 ${j3}, J4 ${j4}" \
-        "(${run_dir}/jobs.tsv)"
+        vep_extract "${j3}" > "${run_dir}/jobs.tsv"
+    log_info "submitted: J1 ${j1}, J2 ${j2}, J3 ${j3} (${run_dir}/jobs.tsv);\
+ aggregate + associate: per association TOML on ${run_dir}/geno_all.txt"
 }
 # -----------------------------------------------------------------------
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

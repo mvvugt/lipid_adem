@@ -30,11 +30,9 @@ readonly ROOT="${PROJECT_ROOT}"
 . "${ROOT}"/src/functions.sh
 
 # marvel 0.5.1 (aftermath b2a948d): worktree + env as in
-# docs/marvel_migration_handoff.md, "Snellius to-do" step 1
-readonly MARVEL_HASH="b2a948d"
-readonly MARVEL_ENV="marvel_${MARVEL_HASH}"
-readonly MARVEL_SRC="${HOME}/software/marvel_${MARVEL_HASH}"
-readonly SLURM_ARRAY="${MARVEL_SRC}/resources/workflows/slurm_array.sh"
+# docs/marvel_migration_handoff.md, "Snellius to-do" step 1 (Res)
+readonly MARVEL_ENV="${RES_MARVEL_ENV}"
+readonly SLURM_ARRAY="${RES_SLURM_ARRAY}"
 # extract chunks + the final (aggregate + associate) runs on them
 readonly MARVEL_RUN="${DIR_MARVEL_RUN}"
 # APOE diplotype runs (associate only, no chunks)
@@ -133,7 +131,8 @@ submit_marvel_runs() {
 # Files read (2026-10-26):
 # - data/processed/lipids_full_pheno.tsv.gz: File.UKB_PHENO
 #   (create_config.py, apoe_exposure.py, burden_exposure.py),
-#   config/marvel_config.toml and the config/marvel TOMLs
+#   and the config/marvel TOMLs (config/marvel_config.toml is extract
+#   only since 2026-12-18: no phenotypes)
 # - data/processed/pheno_cov.tsv.gz: config/marvel_config_variant.toml
 #   only. Same IDs (502166) and counts as cetp_marvel's pheno_cov.tsv.gz
 #   (checked 2026-10-26); lipids_full_pheno.tsv.gz is it restricted to
@@ -209,16 +208,23 @@ python3 "${ROOT}"/src/selected_variants.py --variants "${FILE_ANNOTATED}"       
 realpath "${ROOT}"/../cetp_marvel/data/temp/*plink*vcf.gz |
     grep -v PCSK9 > "${FILE_PLINK_GENE_VCFS}"
 
-# [snellius] collapse the two forms per variant (no merge on conflict) into
-# data/temp/<GENE>_variant_extraction.tsv.gz
-# TODO if individual data/temp/<GENE>_variants.tsv doe not exist, but data/processed/lipid_variants does, create the individual files anytime the individual ones are needed (not in marvel itself of course, but before marvel submission e.g.)
-"${ROOT}"/src/submit_two_source.sh                                             \
-    -c "${FILE_EXTRACT_CONFIG}"                                                \
-    -p "${FILE_PLINK_GENE_VCFS}"                                               \
-    -P "${RES_VCF_DIR}/${RES_VCF_PATTERN}"                                     \
-    -R "${RES_REFERENCE}"                                                      \
-    -o "${MARVEL_RUN}" -a "${SLURM_ARRAY}" -e "${MARVEL_ENV}"                 \
-    -m '2023 BCFtools/1.18-GCC-12.3.0'
+# [snellius] extraction list (File.EXTRACT_VARIANTS: Sources.EXTRACT and
+# SelectedGoF sites of File.ANNOTATED, plus original forms) and the marvel
+# extract jobs J1-J3 (submit_two_source.sh, config/marvel_config.toml) into
+# DIR_MARVEL_RUN; -n prints the sbatch commands only. The association runs
+# (submit_marvel_runs below) aggregate these chunks
+"${ROOT}"/src/extract_carriers_ukb.sh -v variants extract
+# [snellius] after J3: _orig check. Per chunk and status, the number of
+# original-form rows (ID _orig); none found or swapped in any chunk -> the
+# _orig rows can go (user decides)
+for chunk in $(sed 's|.*/||; s|\.vcf\.gz$||' \
+    "${DIR_MARVEL_RUN}"/two_source/geno_all.txt); do
+    gzip -dc "${DIR_MARVEL_RUN}/${chunk}.variants.tsv.gz" |
+        awk -F'\t' -v c="${chunk}" '
+            NR == 1 { for (i = 1; i <= NF; i++) col[$i] = i; next }
+            $col["variant"] ~ /_orig[0-9]*$/ { n[$col["status"]]++ }
+            END { for (s in n) print c, s, n[s] }'
+done | awk '{ print; t[$2] += $3 } END { for (s in t) print "total", s, t[s] }'
 
 # [snellius] new marvel TOMLs (config/marvel/<analysis>_<subset>.toml),
 # MARVEL_RUNS and the per-variant list (lipid_variants.tsv minus APOE);
