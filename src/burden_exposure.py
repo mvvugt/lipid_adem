@@ -3,13 +3,12 @@
 Build the UKB carrier-burden mask lists for new marvel and, after the
 marvel burden runs, the burden summary (Snellius).
 
-Per gene, the listed variants (`lipid_variants.tsv`) are assigned to the
-masks `<GENE>_<mask>` (`Burden.VARIANT_SETS`); marvel makes each a 0/1
+Per gene, the listed variants (`File.ANALYSIS_VARIANTS`) are assigned to the
+masks `<GENE>_<mask>` (`variant_sets.active_sets`); marvel makes each a 0/1
 exposure: a sample is 1 when it carries any of the mask's sites.
 
-- gof: GoF + ClinVar raising sites (the sites `meta_analysis.orient`
-  flips); every other mask: the sites of its sources (PTV, ClinVar, AM;
-  lof = PTV + ClinVar) that are not GoF/raising. The masks with ClinVar
+- gof: the GoF sites; every other mask: the sites of its sources (PTV,
+  ClinVar, AM; lof = PTV + ClinVar) that are not GoF. The masks with ClinVar
   also get a directed form (`Burden.DIRECTED_MASKS`, e.g.
   lof_directed): without the ClinVar-only sites lacking a lowering
   direction. `SelectedGoF` sites (`VariantSource.SELECTED_GOF`)
@@ -62,15 +61,16 @@ from project_constants import (
     VariantListColumns,
     VariantSource,
 )
+from variant_sets import active_sets
 
 _C = MarvelCompareColumns
 _VL = VariantListColumns
 _HC = HarmonisedColumns
-# every variant set (`Burden.VARIANT_SETS`), each followed by
-# its directed form when it has one
+# every variant set in use, each followed by its directed form when it has
+# one
 _MASKS: tuple[str, ...] = tuple(
     mask
-    for base in Burden.VARIANT_SETS
+    for base in active_sets()
     for mask in (base, Burden.DIRECTED_MASKS.get(base))
     if mask is not None
 )
@@ -107,7 +107,7 @@ def read_sites(path: Path, genes: list[str]) -> pd.DataFrame:
     Parameters
     ----------
     path : `Path`
-        `lipid_variants.tsv` (one row per site and source list).
+        `File.ANALYSIS_VARIANTS` (one row per site and source list).
     genes : `list` [`str`]
         Genes to keep.
 
@@ -154,10 +154,8 @@ def read_sites(path: Path, genes: list[str]) -> pd.DataFrame:
             f"{int((~known).sum())} rows of other sources "
             f"({_join_unique(source[~known])}) in no mask"
         )
-    table["_gof"] = (source == VariantSource.GOF) | (
-        is_clinvar & (direction == ClinVarDirection.RAISING)
-    )
-    # per lower-function source: the site is listed there (not raising)
+    table["_gof"] = source == VariantSource.GOF
+    # per lower-function source: the site is listed there
     for list_source in _LOF_SOURCES:
         table[f"_in_{list_source}"] = (
             (source == list_source) & ~table["_gof"]
@@ -173,16 +171,16 @@ def read_sites(path: Path, genes: list[str]) -> pd.DataFrame:
         orig_key=("orig_key", "first"),
         **{flag: (flag, "any") for flag in flags},
     )
-    # a site is flipped as a whole by orient() when any row is GoF/raising
+    # GoF is never combined: a GoF site is in no other mask
     any_lof = sites[[f"_in_{s}" for s in _LOF_SOURCES]].any(axis=1)
     both = sites["_gof"] & any_lof
     if both.any():
         log_warn(
-            f"{int(both.sum())} site(s) both LoF-listed and GoF/raising, "
+            f"{int(both.sum())} site(s) both LoF-listed and GoF, "
             "in the gof mask only: "
             + ", ".join(sites.loc[both, _C.NEW_KEY])
         )
-    for mask, mask_sources in Burden.VARIANT_SETS.items():
+    for mask, mask_sources in active_sets().items():
         if mask == Burden.MASK_GOF:
             sites[mask] = sites["_gof"]
             continue
@@ -279,7 +277,7 @@ def mask_list(
     Parameters
     ----------
     path : `Path`
-        `lipid_variants.tsv`, for the site spelling of the list (new
+        `File.ANALYSIS_VARIANTS`, for the site spelling of the list (new
         marvel's variant IDs must match the extraction chunks).
     sites : `pd.DataFrame`
         `read_sites` output.
@@ -394,7 +392,7 @@ def write_mask_lists(
     genes : `list` [`str`]
         Genes.
     variants : `Path`
-        `lipid_variants.tsv`.
+        `File.ANALYSIS_VARIANTS`.
     matched : `Path`
         `matched_variants.tsv.gz`, for the preferred studies' sites.
     prefer_studies : `list` [`str`] or `NoneType`, optional
@@ -756,7 +754,7 @@ def _init_cmd_args() -> argparse.ArgumentParser:
     parser.add_argument(
         "--variants",
         type=Path,
-        default=File.LIPID_VARIANTS,
+        default=File.ANALYSIS_VARIANTS,
         help="with --mask-lists: variant list (default: %(default)s)",
     )
     parser.add_argument(
@@ -799,28 +797,18 @@ def default_genes(variants: Path) -> list[str]:
     ----------
     variants : `Path`
         Variant list with a `ColumnNames.GENE` column
-        (`File.LIPID_VARIANTS`).
+        (`File.ANALYSIS_VARIANTS`).
 
     Returns
     -------
     genes : `list` of `str`
         Genes in order of first appearance.
-
-    Raises
-    ------
-    ValueError
-        If an excluded gene is not in `variants` (misspelled constant).
     """
     genes = pd.read_csv(
         variants, sep="\t", dtype=str, usecols=[ColumnNames.GENE],
         keep_default_na=False,
     )[ColumnNames.GENE]
     excluded = set(Const.EXCLUDED_GENES)
-    unknown = sorted(excluded - set(genes))
-    if unknown:
-        raise ValueError(
-            f"{variants}: no variants of excluded gene(s) {unknown}"
-        )
     return [g for g in dict.fromkeys(genes) if g not in excluded]
 
 

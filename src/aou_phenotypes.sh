@@ -82,7 +82,18 @@ readonly DRAFT="${DEFINITIONS%.tsv}_draft.tsv"
 readonly SAMPLES="${MOUNT}/${CONST_AOU_SAMPLES}"
 readonly PHENO="${WB_DIR}/data/raw/aou_pheno"
 readonly EVENTS="${WB_DIR}/data/processed/aou_events.tsv.gz"
-readonly CARRIERS="${WB_DIR}/data/processed/aou_tables/aou.aggregate.tsv.gz"
+# with a frequency limit (Const.MAX_AF, see extract_carriers_aou.sh): the
+# limited carriers, and no carrier count leaves the bucket
+CARRIERS_DIR="${WB_DIR}/data/processed/aou_tables"
+COUNTS_RAW_DIR="${WB_DIR}/data/processed"
+COUNTS_DIR="${OUTPUT}"
+if awk -v max="${CONST_MAX_AF}" 'BEGIN { exit !(max != 1) }'; then
+    CARRIERS_DIR+="_max_af"
+    COUNTS_RAW_DIR="${CARRIERS_DIR}"
+    COUNTS_DIR="${CARRIERS_DIR}"
+fi
+readonly CARRIERS_DIR COUNTS_RAW_DIR COUNTS_DIR
+readonly CARRIERS="${CARRIERS_DIR}/aou.aggregate.tsv.gz"
 readonly LOG_NAME="aou_phenotypes_log.md"
 
 # the log can hold AoU data: written outside the project, saved to WB_DIR
@@ -203,11 +214,11 @@ if has_step events; then
         fi
         MOVE_FROM+=("${file}")
         if [[ "${name}" == "counts_raw" ]]; then
-            MOVE_TO+=("${WB_DIR}/data/processed/$(basename "${file}")")
+            MOVE_TO+=("${COUNTS_RAW_DIR}/$(basename "${file}")")
         else
-            MOVE_TO+=("${OUTPUT}/$(basename "${file}")")
+            MOVE_TO+=("${COUNTS_DIR}/$(basename "${file}")")
         fi
     done
     check_file_readable "${WORKING_DIR}/aou_carrier_events_counts.tsv"
 fi
-log_info "done: masked reports to ${OUTPUT}"
+log_info "done: masked reports to ${OUTPUT}, carrier counts to ${COUNTS_DIR}"

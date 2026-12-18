@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-AoU and UKB carrier counts side by side for the am / ptv / am+ptv masks.
+AoU and UKB carrier counts side by side for the variant sets in use.
 
 Reads `File.AOU_COUNTS` (aou-tools aggregate) and
 `File.UKB_COUNTS` (ukb_carrier_counts.py) and writes one row
-per gene and source set (``am``, ``ptv``, ``am,ptv``) for every gene in
-either table. The masks are matched on their sources, not their name
+per gene and source set (the groups of `Sources.ANALYSE`, e.g. ``am``,
+``ptv``, ``am,ptv``) for every gene in either table. The masks are matched on their sources, not their name
 (AoU ``am_ptv`` = UKB ``ptv_am``).
 
 Both cohorts get the same columns, with an ``aou_`` / ``ukb_`` prefix:
@@ -37,11 +37,14 @@ from log_tools.emitter import log_info, log_stage
 from log_tools.setup import runlog_setup
 
 from project_constants import CarrierOutcome, Dir, File, RunlogOrder
+from variant_sources import analyse_sources, source_groups
 
 _GENE = "gene"
 _SOURCES = "sources"
 # source sets to keep, as normalised by `_norm_sources`, in output order
-_KEEP_SOURCES: tuple[str, ...] = ("am", "ptv", "am,ptv")
+_KEEP_SOURCES: tuple[str, ...] = tuple(
+    ",".join(group) for group in source_groups(analyse_sources())
+)
 _AOU_PREFIX = "aou_"
 _UKB_PREFIX = "ukb_"
 # shared value columns, in output order per cohort

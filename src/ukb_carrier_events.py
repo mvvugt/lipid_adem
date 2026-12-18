@@ -8,7 +8,7 @@ carriers and non-carriers. Same columns and counting rules as AoU
 
 Categories, in AoU names (``<GENE>_<source>``):
 
-- gene burden: for every source in ``CarrierOutcome.SOURCES`` the marvel
+- gene burden: for every source in ``variant_sources.group_names`` the marvel
   burden mask ``CarrierOutcome.UKB_MASKS[source]`` of the
   ``CarrierOutcome.UKB_BURDEN_ANALYSIS`` run of subset
   ``CarrierOutcome.UKB_SUBSET`` (``<prefix>.exposures.tsv.gz``: exposure
@@ -54,6 +54,7 @@ from project_constants import (
     RunlogOrder,
 )
 from selected_variants import GENOTYPE_PREFIX, rsid
+from variant_sources import group_names
 from variant_keys import variant_key
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -387,24 +388,24 @@ def read_genotypes(
 # COUNTS
 
 def burden_masks() -> dict[str, str]:
-    """Return marvel mask -> AoU source for `CarrierOutcome.SOURCES`.
+    """Return marvel mask -> AoU source for `variant_sources.group_names`.
 
     Returns
     -------
     masks : `dict` [`str`, `str`]
-        In `CarrierOutcome.SOURCES` order.
+        In `variant_sources.group_names` order.
 
     Raises
     ------
     KeyError
         If a source has no `CarrierOutcome.UKB_MASKS` entry.
     """
-    missing = [src for src in CarrierOutcome.SOURCES
+    missing = [src for src in group_names()
                if src not in CarrierOutcome.UKB_MASKS]
     if missing:
         raise KeyError("no CarrierOutcome.UKB_MASKS for " + ", ".join(missing))
     return {CarrierOutcome.UKB_MASKS[src]: src
-            for src in CarrierOutcome.SOURCES}
+            for src in group_names()}
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

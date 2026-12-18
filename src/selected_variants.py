@@ -7,8 +7,10 @@ row gets its own source ``SelectedGoF_<rsid>`` (rsid: first word of the
 ``name`` column of ``data/raw/selected_variants.tsv``). aou-aggregate
 lower-cases the sources, so each selected variant becomes its own
 category ``<GENE>_selectedgof_<rsid>``. As that category holds one
-variant, its allele count is the genotype: 1 het, 2 hom-alt. Rows of
-other sources, the row order and every other column stay as they are.
+variant, its allele count is the genotype: 1 het, 2 hom-alt. Sites on the
+GoF list are left out of every other source
+(``variant_keys.drop_gof_overlap``, as in UKB). The row order and every
+other column stay as they are.
 
 Also holds the names shared by ``carrier_overview.py``, ``qc_overview.py``
 and ``aou_carrier_events.py``: what a per-variant source is, and the het
@@ -40,6 +42,7 @@ from genotype_sources import (  # noqa: F401  # re-exported
     split_genotype,
 )
 from project_constants import VariantSource
+from variant_keys import drop_gof_overlap
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # CONSTANTS
@@ -197,7 +200,7 @@ def _parse_cmd_args(
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def run(args: argparse.Namespace) -> None:
     """Read the list and the selected variants; write the new list."""
-    variants = _read(args.variants, LIST_COLUMNS)
+    variants = drop_gof_overlap(_read(args.variants, LIST_COLUMNS))
     selected = _read(args.selected, SELECTED_COLUMNS)
     out = per_variant_sources(variants, selected)
     changed = out[SOURCE_COL] != variants[SOURCE_COL]

@@ -15,7 +15,7 @@ copied from the Workbench) and writes one row per category and outcome:
   genotype data, cases, carriers, carrier cases, non-carriers and
   non-carrier cases. AoU keeps its masking (``<20``, ``masked``).
 
-Only the sources of `CarrierOutcome.SOURCES` and the per-variant
+Only the sources of `variant_sources.group_names` and the per-variant
 SelectedGoF sources are kept, and only the outcomes of
 `CarrierOutcome.OUTCOMES`; a row missing in one cohort has empty cells
 there (logged).
@@ -36,6 +36,7 @@ from log_tools.setup import runlog_setup
 from aou_carrier_events import CATEGORY_COL, COUNT_COLUMNS, OUTCOME_COL
 from project_constants import CarrierOutcome, Dir, File, RunlogOrder
 from selected_variants import is_genotype_source, split_genotype
+from variant_sources import group_names
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # CONSTANTS
@@ -112,7 +113,7 @@ def read_cohort(path: Path, cohort: str) -> pd.DataFrame:
     table[GENE_COL] = [part[0] for part in parts]
     table[SOURCE_COL] = [part[1] for part in parts]
     table[GENOTYPE_COL] = [part[2] for part in parts]
-    keep = (table[SOURCE_COL].isin(CarrierOutcome.SOURCES)
+    keep = (table[SOURCE_COL].isin(group_names())
             | table[SOURCE_COL].map(is_genotype_source))
     table = table[keep]
     log_info(f"{path.name}: {len(table)} rows, sources "
@@ -135,7 +136,7 @@ def overview(ukb: pd.DataFrame, aou: pd.DataFrame) -> pd.DataFrame:
     Returns
     -------
     table : `pd.DataFrame`
-        Outer join; rows sorted by gene, source (`CarrierOutcome.SOURCES`
+        Outer join; rows sorted by gene, source (`variant_sources.group_names`
         first, then per-variant), genotype and outcome
         (`CarrierOutcome.OUTCOMES` order).
     """
@@ -147,7 +148,7 @@ def overview(ukb: pd.DataFrame, aou: pd.DataFrame) -> pd.DataFrame:
             log_warn(f"not in {cohort}: {gene} {source} {genotype} "
                      f"({', '.join(rows)})")
     table = table.drop(columns="_merge").fillna("")
-    sources = list(CarrierOutcome.SOURCES)
+    sources = list(group_names())
     outcomes = list(CarrierOutcome.OUTCOMES)
     table["_src"] = table[SOURCE_COL].map(
         lambda src: (sources.index(src), "") if src in sources
@@ -168,8 +169,8 @@ def write_overview(ukb_path: Path, aou_path: Path, out: Path) -> None:
     out : `Path`
         Output TSV.
     """
-    log_info("sources (project_constants.CarrierOutcome.SOURCES): "
-             + ", ".join(CarrierOutcome.SOURCES))
+    log_info("sources (Sources.ANALYSE): "
+             + ", ".join(group_names()))
     table = overview(read_cohort(ukb_path, "ukb"),
                      read_cohort(aou_path, "aou"))
     out.parent.mkdir(parents=True, exist_ok=True)

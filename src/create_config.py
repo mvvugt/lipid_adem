@@ -6,7 +6,7 @@ and the run table `src/lipid_adem.sh` loops over.
 Analyses (docs/marvel_migration_handoff.md, "Plan"):
 
 - ``variant``: one exposure per variant, additive dosage, on
-  `File.MARVEL_VARIANTS` (`File.LIPID_VARIANTS` minus
+  `File.MARVEL_VARIANTS` (`File.ANALYSIS_VARIANTS` minus
   `Const.EXCLUDED_GENES`, written here); subsets all, all_apoe, eur.
 - ``burden`` / ``burden_fb``: the burden_exposure.py ``--mask-lists``
   lists (`File.MASK_VARIANTS`), carrier of any site
@@ -463,25 +463,17 @@ def write_variant_list(source: Path, target: Path) -> None:
     Parameters
     ----------
     source : `Path`
-        `File.LIPID_VARIANTS`.
+        `File.ANALYSIS_VARIANTS`.
     target : `Path`
         `File.MARVEL_VARIANTS` (gzipped TSV).
 
     Returns
     -------
     `None`
-
-    Raises
-    ------
-    ValueError
-        If an excluded gene is not in `source` (misspelled constant).
     """
     variants = pd.read_csv(source, sep="\t", dtype=str, keep_default_na=False)
     genes = variants[ColumnNames.GENE]
     excluded = set(Const.EXCLUDED_GENES)
-    unknown = sorted(excluded - set(genes))
-    if unknown:
-        raise ValueError(f"{source}: no variants of excluded gene(s) {unknown}")
     kept = variants[~genes.isin(excluded)]
     log_info(
         f"variant list: {len(kept)} of {len(variants)} rows, genes "
@@ -559,8 +551,8 @@ def _init_cmd_args() -> argparse.ArgumentParser:
         help="phenotype and covariate file (default: %(default)s)",
     )
     parser.add_argument(
-        "--variants", type=Path, default=File.LIPID_VARIANTS,
-        help="full variant list (default: %(default)s)",
+        "--variants", type=Path, default=File.ANALYSIS_VARIANTS,
+        help="variant list of the later steps (default: %(default)s)",
     )
     parser.add_argument(
         "--config-dir", type=Path, default=Dir.MARVEL_CONFIG,

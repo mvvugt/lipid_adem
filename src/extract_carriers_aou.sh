@@ -21,7 +21,11 @@ then make the carrier tables. Steps (default: both, in this order):
            the masked tables to a temporary folder; then only the tables
            named in Const.AOU_SHARE_TABLES are moved to OUTPUT
 
-Changing only Sources.ANALYSE needs the tables step only. WB_DIR is the
+Changing only Sources.ANALYSE or Const.MAX_AF needs the tables step only.
+With a frequency limit (Const.MAX_AF below 1; frequency_limit.py, needs
+File.GNOMAD) the tables go to aou_tables_max_af/ and NOTHING goes to
+OUTPUT: next to the tables without a limit they can reveal masked counts,
+so check them by hand first. WB_DIR is the
 mounted workspace bucket, ${HOME}/workspace/workspace-bucket/<project>
 (Const.AOU_PROJECT); not mounted is an error. The WGS samples file is
 shared by the projects: WB/genetics/aou_v9_wgs_samples.tsv.gz (made by
@@ -319,7 +323,22 @@ if [[ " ${STEPS[*]} " == *" tables "* ]]; then
     RAW_STAGE="${WORKING_DIR}/raw"
     MASKED_STAGE="${WORKING_DIR}/masked"
     mkdir "${RAW_STAGE}" "${MASKED_STAGE}"
-    "${SRC_DIR}/run_overview.sh" -r "${ROOT}" -i "${LIST}" -c "${PREFIX}"     \
+    # optional frequency limit: on a copy of the list, never the extraction
+    TABLE_LIST="${LIST}"
+    RAW_DIR="${WB_DIR}/data/processed/aou_tables"
+    SHARE=("${CONST_AOU_SHARE_TABLES[@]}")
+    if awk -v max="${CONST_MAX_AF}" 'BEGIN { exit !(max != 1) }'; then
+        check_file_readable "${FILE_GNOMAD}"
+        TABLE_LIST="${WORKING_DIR}/limited_variants.tsv.gz"
+        python3 "${SRC_DIR}/frequency_limit.py" --variants "${LIST}"          \
+            --gnomad "${FILE_GNOMAD}" --max-af "${CONST_MAX_AF}"              \
+            -o "${TABLE_LIST}"
+        RAW_DIR+="_max_af"
+        SHARE=()
+        log_warn "frequency limit ${CONST_MAX_AF}: no table goes to" \
+            "${OUTPUT}; check ${RAW_DIR} for derivable counts first"
+    fi
+    "${SRC_DIR}/run_overview.sh" -r "${ROOT}" -i "${TABLE_LIST}" -c "${PREFIX}" \
         -S "${SAMPLES}" -q "${PREFIX}.site_filters.tsv.gz"                    \
         -o "${RAW_STAGE}" -M "${MASKED_STAGE}" -t "${WORKING_DIR}"            \
         "${verbose_args[@]}"
@@ -327,17 +346,16 @@ if [[ " ${STEPS[*]} " == *" tables "* ]]; then
     for table in "${CONST_AOU_SHARE_TABLES[@]}"; do
         check_file_readable "${MASKED_STAGE}/${table}"
     done
-    RAW_DIR="${WB_DIR}/data/processed/aou_tables"
     mkdir -p "${RAW_DIR}"
     for file in "${RAW_STAGE}"/* "${MASKED_STAGE}"/*; do
         MOVE_FROM+=("${file}")
         MOVE_TO+=("${RAW_DIR}/$(basename "${file}")")
     done
     # the shareable copies, moved by clean_exit only if the run succeeds
-    for table in "${CONST_AOU_SHARE_TABLES[@]}"; do
+    for table in "${SHARE[@]}"; do
         cp "${MASKED_STAGE}/${table}" "${WORKING_DIR}/share_${table}"
         MOVE_FROM+=("${WORKING_DIR}/share_${table}")
         MOVE_TO+=("${OUTPUT}/${table}")
     done
-    log_info "raw tables: ${RAW_DIR}; shareable: ${OUTPUT}"
+    log_info "raw tables: ${RAW_DIR}; ${#SHARE[@]} shareable: ${OUTPUT}"
 fi

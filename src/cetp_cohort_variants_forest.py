@@ -52,6 +52,7 @@ from project_constants import (
         MetaLevel,
         VariantListColumns,
         )
+from variant_sets import active_sets
 
 logging.basicConfig(level = logging.INFO,
                     format = '[%(levelname)s] %(message)s')
@@ -82,7 +83,7 @@ parser.add_argument('-p', '--pooled-label',
 parser.add_argument('-s', '--sets',
                     nargs = '+',
                     choices = list(FigNames.VARIANT_SETS),
-                    default = ['ptv', 'am', 'ptv_am'],
+                    default = list(active_sets()),
                     help = 'variant sets (default: %(default)s)')
 parser.add_argument('-g', '--gene',
                     type = str,

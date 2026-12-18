@@ -4,7 +4,8 @@ UKB carrier counts per main burden mask, the counterpart of the AoU table
 `tables/aou_ptv_am_carrier_counts.tsv`.
 
 Reads `File.BURDEN_SUMMARY` (burden_exposure.py --summary)
-and writes one row per ``<GENE>_<mask>`` (no `_fb` masks): the sources
+and writes one row per ``<GENE>_<mask>`` of the variant sets in use
+(`variant_sets.active_sets`; no `_fb` masks): the sources
 of the mask, the listed and read sites, the carriers, missing calls and
 the sample size. Counts only: the marvel burden exposures are 0/1, so
 the alleles per carrier (AoU mean/median/...) are not available here.
@@ -26,6 +27,7 @@ from log_tools.emitter import log_info, log_stage
 from log_tools.setup import runlog_setup
 
 from project_constants import Burden, Dir, File, RunlogOrder
+from variant_sets import active_sets
 
 # summary columns (burden_exposure.py `write_summary`)
 _S_GENE = "gene"
@@ -81,7 +83,8 @@ def mask_sources(
         for mask, mask_srcs in variant_sets.items()
     }
     for base, directed_mask in directed.items():
-        sources[directed_mask] = sources[base]
+        if base in sources:
+            sources[directed_mask] = sources[base]
     return sources
 
 
@@ -105,14 +108,14 @@ def carrier_counts(
     Returns
     -------
     counts : `pd.DataFrame`
-        One row per main mask, columns `_OUT_COLUMNS`, sorted by
-        category.
+        One row per main mask of the sets in use, columns `_OUT_COLUMNS`,
+        sorted by category.
 
     Raises
     ------
     ValueError
         If an exposure does not start with its gene or has an unknown
-        mask.
+        mask, or no mask is in use.
     """
     main = summary[
         ~summary[_S_EXPOSURE].str.endswith(fallback_suffix)
@@ -130,10 +133,14 @@ def carrier_counts(
         exp[len(pre):] for exp, pre in zip(main[_S_EXPOSURE], prefix)
     ]
     sources = mask_sources()
+    active = set(mask_sources(active_sets()))
     unknown = sorted(set(main["mask"]) - set(sources))
     if unknown:
         raise ValueError(f"unknown burden mask(s): {', '.join(unknown)}")
-    main["sources"] = main["mask"].map(sources)
+    main = main[main["mask"].isin(active)]
+    if main.empty:
+        raise ValueError("no burden mask of Sources.ANALYSE in the summary")
+    main = main.assign(sources=main["mask"].map(sources))
     counts = main.rename(columns=_OUT_RENAME)[list(_OUT_COLUMNS)]
     return counts.sort_values("category", ignore_index=True)
 

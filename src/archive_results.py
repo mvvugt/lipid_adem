@@ -12,7 +12,9 @@ in its name) and gets a status:
 - redundant: an output equal to another set (ClinVar adds no carriers:
   lof = ptv, ptv_clinvar_am = ptv_am, am_clinvar ~ am; unoriented = the
   oriented run for the LoF sets);
-- retired: a group the pipeline no longer writes (`RETIRED_GROUPS`).
+- retired: a group the pipeline no longer writes (`RETIRED_GROUPS`), or a
+  variant set that is not in `Sources.ANALYSE` (`NOT_ANALYSED_GROUP`; the
+  sets in use are not moved).
 
 Shared inputs (`KEEP`) and files matching no rule are never moved; the
 latter are listed as unclassified.
@@ -63,6 +65,7 @@ from log_tools.emitter import log_info, log_stage, log_warn
 from log_tools.setup import runlog_setup
 
 from project_constants import Dir, RunlogOrder
+from variant_sets import active_sets
 
 # shared inputs of the meta-analysis and figures: stay in place
 KEEP = frozenset({
@@ -82,6 +85,10 @@ GROUP_RULES = (
     ("dementia_lists", "lists_early"),
     ("apoe_genotype", "apoe_genotype"),
 )
+# runs per variant set (src/lipid_adem.sh): a set that is not in use any more
+# (Sources.ANALYSE) goes to `NOT_ANALYSED_GROUP`, the others stay
+SET_LABELS = ("cohort_burden_", "pooled_")
+NOT_ANALYSED_GROUP = "not_analysed"
 # burden_/meta_<ANC>.tsv.gz without a label: the broad per-variant IVW run
 BROAD_GROUP = "broad_per_variant"
 # files from before the labelled pipeline (not "old*": .gitignore)
@@ -90,9 +97,11 @@ SNAPSHOT_NAMES = frozenset({
     "CETP_PTV_results.tsv.gz", "final_results.tsv", "final_results.tsv.gz",
     "meta_variant.tsv.gz",
 })
-RETIRED_GROUPS = frozenset({"lists_early", SNAPSHOT_GROUP})
+RETIRED_GROUPS = frozenset({
+    "lists_early", SNAPSHOT_GROUP, NOT_ANALYSED_GROUP,
+})
 VARIANT_SETS = ("ptv_clinvar_am", "am_clinvar", "ptv_am", "clinvar", "ptv",
-                "gof", "am")
+                "gof", "lof", "am")
 # suffixes after the set, longest first
 VARIANTS = ("apoe_strata_no_apoe_e2e4_directed_only",
             "apoe_strata_no_apoe_e2e4", "apoe_strata_directed_only",
@@ -108,7 +117,7 @@ FIGURE_OUTCOMES = re.compile(
 )
 RESULT_RE = re.compile(r"^(?:burden|meta)_(?:EUR|MULTI)(?:_(?P<rest>.+))?"
                        r"\.tsv\.gz$")
-FIGURE_RE = re.compile(r"^(?:forest|heatmap)_(?:[a-z]+?)_(?P<rest>.+)\.pdf$")
+FIGURE_RE = re.compile(r"^(?:forest|heatmap|scatter)_(?:[a-z]+?)_(?P<rest>.+)\.pdf$")
 RUNLOG_HEADER = re.compile(r"^## \[\d+\] meta_analysis \(`(?P<cmd>.*)`\)")
 STALE_HOURS = 6
 TAR_MIN_FILES = 5
@@ -216,6 +225,10 @@ def classify(path: Path) -> Entry | None:
     else:
         return Entry(path, kind, "unclassified", mtime=mtime)
     label, variant_set, variant = split_label(rest)
+    if any(name in f"{label}_" for name in SET_LABELS):
+        group = ("unclassified" if variant_set in ("", *active_sets())
+                 else NOT_ANALYSED_GROUP)
+        return Entry(path, kind, group, label, variant_set, variant, mtime)
     if "genotype" in label:
         group = "apoe_genotype"
     elif not label:

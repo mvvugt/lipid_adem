@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 Matches the variant-level GWAS lookups in the merged associations table to the
-PTV + ClinVar P/LP variant list (`data/processed/lipid_variants.tsv`,
-combine_variants.py), and writes the matched rows. Each ClinVar variant is
+PTV + ClinVar P/LP variant list (`File.ANALYSIS_VARIANTS`,
+analysis_variants.py), and writes the matched rows. Each ClinVar variant is
 labelled with the lipid direction of its conditions.
 """
 
@@ -173,7 +173,7 @@ def _in_region(
 def load_variant_lists() -> pd.DataFrame:
     """Read the PTV + ClinVar P/LP list and keep the matchable entries.
 
-    The list is `File.LIPID_VARIANTS` (combine_variants.py); its
+    The list is `File.ANALYSIS_VARIANTS` (analysis_variants.py); its
     ClinVar rows are the only ones with a `clinvar_direction`. Exact
     duplicate rows are dropped. Per gene and source the rows, the rows
     without both alleles (dropped, they cannot be matched) and the rows
@@ -191,10 +191,10 @@ def load_variant_lists() -> pd.DataFrame:
     Raises
     ------
     FileNotFoundError
-        If `File.LIPID_VARIANTS` does not exist.
+        If `File.ANALYSIS_VARIANTS` does not exist.
     """
-    path = File.LIPID_VARIANTS
-    functions.require_file(path, hint="run combine_variants.py first")
+    path = File.ANALYSIS_VARIANTS
+    functions.require_file(path, hint="run analysis_variants.py first")
     variants = pd.read_csv(path, sep="\t", dtype=str)
     log_info(f"{path}: {len(variants)} rows")
     n_before = len(variants)
@@ -239,7 +239,7 @@ def _normalise_variant_list(
 
     Uses `functions.normalise_variant` (the same normalisation as the
     merged associations), with `a1` as other and `a2` as effect allele, so
-    list entries and GWAS rows meet in the same form. combine_variants.py
+    list entries and GWAS rows meet in the same form. analysis_variants.py
     already normalises the list, so this pass normally changes nothing;
     the originals and `norm_status` it wrote are then kept.
 
@@ -257,7 +257,7 @@ def _normalise_variant_list(
     normalised : `pd.DataFrame`
         `variants` with `_POS_KEY`, `a1` and `a2` normalised, the values
         before in `pos_orig`/`a1_orig`/`a2_orig`, and `norm_status` (both
-        from combine_variants.py when the list has them).
+        from analysis_variants.py when the list has them).
         Counts per status, and entries where `a2` rather than `a1` is the
         reference allele, are logged.
 
@@ -268,7 +268,7 @@ def _normalise_variant_list(
     """
     vc = VariantListColumns
     normalised = variants.copy()
-    # combine_variants.py wrote the originals: keep them
+    # analysis_variants.py wrote the originals: keep them
     pre_normalised = vc.NORM_STATUS in normalised.columns
     if not pre_normalised:
         normalised[vc.POS_ORIG] = normalised[_POS_KEY]
@@ -308,7 +308,7 @@ def _normalise_variant_list(
         if n_changed:
             log_warn(
                 f"{n_changed} variant-list rows changed again although "
-                "combine_variants.py normalised them"
+                "analysis_variants.py normalised them"
             )
     n_a2_ref = sum(result.effect_is_ref is True for result in results)
     if n_a2_ref:

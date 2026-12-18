@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 Variant keys (``chrom:pos:a1:a2``) and small table helpers shared by
-burden_exposure.py and compare_marvel_runs.py. Needs only pandas and
-log_tools, not biomed_api (`functions`), so it runs in the Snellius env.
+the variant-list scripts, burden_exposure.py and compare_marvel_runs.py.
+Needs only pandas and log_tools, not biomed_api (`functions`), so it runs in the Snellius env.
 """
 
 
@@ -16,10 +16,13 @@ from pathlib import Path
 import pandas as pd
 from log_tools.emitter import log_info
 
+from genotype_sources import SELECTED_SOURCE
 from project_constants import (
     Const,
     MarvelCompareColumns,
     Regex,
+    VariantListColumns,
+    VariantSource,
 )
 
 _C = MarvelCompareColumns
@@ -140,6 +143,43 @@ def match_to_new(old_keys: pd.Series, new: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(
         {_C.OLD_KEY: old_keys, _C.NEW_KEY: new_key, _C.MATCH: match}
     )
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+def drop_gof_overlap(variants: pd.DataFrame) -> pd.DataFrame:
+    """Leave the sites on the GoF list out of every other source.
+
+    GoF has the opposite effect, so it is never analysed together with
+    another source (UKB and AoU). The hand-picked rows
+    (`genotype_sources.SELECTED_SOURCE`) are analysed one by one and stay.
+
+    Parameters
+    ----------
+    variants : `pd.DataFrame`
+        Variant-list rows with `chr`, `pos`, `a1`, `a2` and `source`.
+
+    Returns
+    -------
+    kept : `pd.DataFrame`
+        `variants` without the rows of other sources at a GoF site; the
+        dropped sites are logged.
+    """
+    vl = VariantListColumns
+    keys = variant_key(
+        variants[vl.CHROM], variants[vl.POS], variants[vl.A1], variants[vl.A2]
+    )
+    source = variants[vl.SOURCE]
+    is_gof = source == VariantSource.GOF
+    drop = (
+        keys.isin(set(keys[is_gof].dropna())) & ~is_gof
+        & (source != SELECTED_SOURCE)
+    )
+    if drop.any():
+        log_info(
+            f"{keys[drop].nunique()} GoF site(s) left out of "
+            f"{_join_unique(source[drop])}: {_join_unique(keys[drop])}"
+        )
+    return variants[~drop]
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

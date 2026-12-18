@@ -153,6 +153,10 @@ class Const:
     # genes dropped from annotation, meta-analysis and figures (APOE: tables
     # pre-2026-10-08)
     EXCLUDED_GENES: tuple[str, ...] = ("APOE",)
+    # later steps (UKB and AoU): drop sites with a higher gnomAD ancestry-
+    # group frequency (frequency_limit.py); 1.0 = no limit. Needs no new
+    # extraction. With a limit, the AoU tables stay in the workspace
+    MAX_AF: float = 1.0
     # AoU (extract_carriers_aou.sh): this project's folder in the workspace
     # bucket (mounted at ~/workspace/workspace-bucket/<AOU_PROJECT>), the
     # WGS samples file shared by the projects (relative to the mount) and
@@ -414,7 +418,8 @@ class Burden:
     MASK_LOF: str = "lof"
     MASK_LOF_DIRECTED: str = "lof_directed"
     MASK_GOF: str = "gof"
-    # mask -> its variant-list sources, in plotting order
+    # every possible mask -> its variant-list sources, in plotting order;
+    # the ones in use follow Sources.ANALYSE (variant_sets.py)
     VARIANT_SETS: dict[str, tuple[str, ...]] = {
         "gof": (VariantSource.GOF,),
         "am": (VariantSource.AM,),
@@ -464,18 +469,17 @@ class CarrierOutcome:
     """Carriers x outcomes overview, UKB and AoU (aou_carrier_events.py,
     ukb_carrier_events.py, carrier_outcome_overview.py).
 
-    Edit `SOURCES` to change the variant sources of the whole overview.
+    The sources are the groups of `Sources.ANALYSE`
+    (`variant_sources.group_names`, AoU names such as ``am_ptv``).
     The per-variant SelectedGoF categories (selected_variants.py) are
     always added, with het and hom rows.
     """
-    # variant sources, AoU names: the aou-aggregate categories
-    # <GENE>_<source> (sources lower case, combinations joined by "_")
-    SOURCES: tuple[str, ...] = ("am_ptv",)
     # AoU source -> UKB burden mask (`Burden.VARIANT_SETS` key)
     UKB_MASKS: dict[str, str] = {
         "am": "am",
         "ptv": "ptv",
         "clinvar": "clinvar",
+        "gof": "gof",
         "am_ptv": "ptv_am",
         "am_clinvar": "am_clinvar",
         "clinvar_ptv": "lof",
@@ -569,6 +573,7 @@ class RunlogOrder:
     in `RUNLOG_ORDER` and must be kept in sync.
     """
     CREATE_CONFIG: int = 3
+    ANALYSIS_VARIANTS: int = 2
     APOE_EXPOSURE: int = 5
     GWAS_CAT_PREP: int = 10
     FILTER_GWAS_CAT: int = 20
@@ -1460,6 +1465,11 @@ class File:
     # extraction lists (fill `.name` with `str.format(gene=...)`;
     # normalised and original forms)
     LIPID_VARIANTS: Path = Dir.PROC / "lipid_variants.tsv"
+    # the list of the later steps: `ANNOTATED` rows of `Sources.ANALYSE` and
+    # the selected GoF sites (analysis_variants.py; sites only)
+    ANALYSIS_VARIANTS: Path = (
+        Dir.PROC / "lipid_varannot_analysis_variants.tsv.gz"
+    )
     # GoF rows of the old per-gene lists (`GOF_VARIANT_SOURCE`; snapshot
     # before combine_variants.py overwrote them; sites only, committed)
     GOF_VARIANTS: Path = Dir.RAW / "gof_variants.tsv"
@@ -1482,8 +1492,8 @@ class File:
     MARVEL_RESULTS: Path = Dir.RAW / "marvel_results.tsv"
     # new marvel runs, one row per TOML (create_config.py)
     MARVEL_RUNS: Path = Dir.RAW / "marvel_runs.tsv"
-    # `LIPID_VARIANTS` minus `Const.EXCLUDED_GENES`: the per-variant
-    # list of new marvel (create_config.py; sites only)
+    # `ANALYSIS_VARIANTS` as the per-variant list of new marvel
+    # (create_config.py; sites only)
     MARVEL_VARIANTS: Path = Dir.TEMP / "lipid_variants_marvel.tsv.gz"
     # UKB carrier burden (burden_exposure.py --summary): per mask the
     # listed and read sites and the carriers of the burden runs

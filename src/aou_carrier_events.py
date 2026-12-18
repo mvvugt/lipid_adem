@@ -3,7 +3,7 @@
 Carriers x outcomes in AoU: per carrier category and outcome the persons
 with outcome and genotype data, the cases, and how they split over
 carriers and non-carriers. The categories are ``<GENE>_<source>`` for the
-sources in ``project_constants.CarrierOutcome.SOURCES`` (edit there).
+groups of ``project_constants.Sources.ANALYSE`` (edit there).
 Every per-variant category ``<GENE>_selectedgof_<rsid>``
 (``genotype_sources.py``: one variant, so the allele count is the
 genotype) is added too, each followed by a ``_het`` row (count 1) and a
@@ -38,7 +38,7 @@ Rules:
 Masking (``<prefix>_counts.tsv``, the only file meant to leave the
 workspace): every category of the carriers file is masked together
 (`count_masking.py`), then only the selected categories are written, so
-a cell does not depend on ``CarrierOutcome.SOURCES``. Counts 1-19 show
+a cell does not depend on ``Sources.ANALYSE``. Counts 1-19 show
 ``<20``; a count that would give one away shows an upper limit ``<L``
 built from shown values and 20s. The old rules are the seed:
 
@@ -98,6 +98,7 @@ from genotype_sources import (
     is_genotype_source,
 )
 from project_constants import CarrierOutcome
+from variant_sources import group_names
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # CONSTANTS
@@ -252,7 +253,7 @@ def select_categories(
         Category names of the carriers file, ``<GENE>_<source>`` (the
         gene has no ``_``; the source may, e.g. ``am_ptv``).
     sources : `Sequence` [`str`]
-        Sources to keep, e.g. `CarrierOutcome.SOURCES`.
+        Sources to keep, e.g. `variant_sources.group_names`.
 
     Returns
     -------
@@ -746,10 +747,10 @@ def run(args: argparse.Namespace) -> None:
     outcomes = select_outcomes(list(events.columns), args.outcome)
     carriers = read_carriers(args.carriers)
     categories = select_categories(list(carriers.columns),
-                                   CarrierOutcome.SOURCES)
+                                   group_names())
     genotypes = select_genotype_categories(list(carriers.columns))
-    _LOG.info("sources (project_constants.CarrierOutcome.SOURCES): %s",
-              ", ".join(CarrierOutcome.SOURCES))
+    _LOG.info("sources (project_constants.Sources.ANALYSE): %s",
+              ", ".join(group_names()))
     _LOG.info("per-variant categories (het and hom rows added): %s",
               ", ".join(genotypes) or "none")
     _LOG.info("outcomes: %s", ", ".join(outcomes))
@@ -766,7 +767,7 @@ def run(args: argparse.Namespace) -> None:
     _LOG.info("carriers file: %d persons, %d outside the population "
               "(ignored)", len(carriers), outside)
     # mask every category of the run, then keep the selected ones: a
-    # cell then does not depend on CarrierOutcome.SOURCES
+    # cell then does not depend on Sources.ANALYSE
     raw = counts_table(pop, carriers, genotypes)
     masked = mask_table(raw, args.min_count, genotypes)
     kept = raw[CATEGORY_COL].isin(

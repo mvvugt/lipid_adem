@@ -180,6 +180,13 @@ submit_marvel_runs() {
 # [snellius] annotate variants for full project; clinvar and vep are skipped
 # when their output exists (-f to redo), select adds the SelectedGoF sites
 "${ROOT}"/src/annotate_variants.sh -v clinvar vep annotate select
+# gnomAD frequencies of all annotated variants (needs internet)
+RUNLOG_LOG_FILE="${DIR_LOGS}"/annotation_log.md                                \
+    "${ROOT}"/src/annotate_variants.sh gnomad
+# the list of every later step (File.ANALYSIS_VARIANTS): Sources.ANALYSE plus
+# the SelectedGoF sites, ClinVar direction, optional Const.MAX_AF. After a
+# change of ANALYSE or MAX_AF: rerun from here, without the extractions
+run_mamba var_annot "${ROOT}"/src/analysis_variants.py
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -187,8 +194,10 @@ submit_marvel_runs() {
 
 ### All of Us
 
-# variant list with a per-variant source per selected GoF site
-python3 "${ROOT}"/src/selected_variants.py --variants "${FILE_ANNOTATED}"       \
+# variant list with a per-variant source per selected GoF site; GoF sites
+# are left out of the other sources
+run_mamba var_annot "${ROOT}"/src/selected_variants.py                         \
+    --variants "${FILE_ANNOTATED}"                                             \
     --selected "${FILE_SELECTED_VARIANTS}" -o "${FILE_AOU_VARIANTS}" --force
 # [workbench] carriers (reused for the same list and release) and the
 # masked carrier tables (Const.AOU_SHARE_TABLES to tables/)
@@ -233,17 +242,10 @@ while IFS= read -r chunk; do
 done | awk '{ print; t[$2] += $3 } END { for (s in t) print "total", s, t[s] }'
 
 # [snellius] new marvel TOMLs (config/marvel/<analysis>_<subset>.toml),
-# MARVEL_RUNS and the per-variant list (lipid_variants.tsv minus APOE);
+# MARVEL_RUNS and the per-variant list (File.MARVEL_VARIANTS);
 # checks the stratum values in the phenotype file. The burden TOMLs read
 # the mask lists of burden_exposure.py --mask-lists (UKB CARRIER BURDEN)
 run_mamba biomed-api "${ROOT}"/src/create_config.py
-
-
-### Variant frequencies
-
-# gnomAD frequencies of all annotated variants (needs internet)
-RUNLOG_LOG_FILE="${DIR_LOGS}"/annotation_log.md                                \
-    "${ROOT}"/src/annotate_variants.sh gnomad
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -307,8 +309,8 @@ run_mamba biomed-api "${ROOT}"/src/match_variants.py
 # UKB CARRIER BURDEN
 
 # [snellius] long mask lists (mask = gene x variant set) for the burden
-# TOMLs; genes: lipid_variants.tsv minus APOE. _fb: without the Thomassen
-# AD sites of matched_variants.tsv.gz. Needs lipid_variants.tsv and
+# TOMLs; sets: Sources.ANALYSE (variant_sets.py). _fb: without the Thomassen
+# AD sites of matched_variants.tsv.gz. Needs File.ANALYSIS_VARIANTS and
 # matched_variants.tsv.gz
 sbatch --partition=rome --cpus-per-task=1 --mem=8G --time=04:00:00          \
     --job-name=burden_exposure --output="${DIR_SRC_LOGS}"/%x_%j.log            \
@@ -332,13 +334,13 @@ sbatch --partition=rome --cpus-per-task=1 --mem=8G --time=01:00:00          \
 # [local] UKB carrier counts per main burden mask from the burden summary
 # (tables/ukb_carrier_counts.tsv; AoU: aou_ptv_am_carrier_counts.tsv)
 run_mamba var_annot "${ROOT}"/src/ukb_carrier_counts.py
-# [local] AoU + UKB carrier counts side by side for am / ptv / am+ptv
+# [local] AoU + UKB carrier counts side by side per variant set
 # (tables/aou_ukb_ptv_am_carrier_counts.tsv)
 run_mamba var_annot "${ROOT}"/src/combine_carrier_counts.py
 
 # [snellius] after the all_apoe burden runs and the per-variant extract:
 # samples, cases, carriers and carrier / non-carrier cases per category
-# (CarrierOutcome.SOURCES + selected GoF, het/hom) and outcome
+# (groups of Sources.ANALYSE + selected GoF, het/hom) and outcome
 # (tables/ukb_carrier_events.tsv); streams <prefix>.exposures.tsv.gz
 sbatch --partition=rome --cpus-per-task=1 --mem=8G --time=01:00:00          \
     --job-name=ukb_carrier_events --output="${DIR_SRC_LOGS}"/%x_%j.log         \
@@ -392,19 +394,16 @@ done
 AOU_EUR_STUDIES=()
 AOU_STUDIES=()
 
-# run per variant set
-VARIANT_SETS=(lof gof am ptv clinvar ptv_am am_clinvar ptv_clinvar_am)
+# run per variant set of Sources.ANALYSE: name -> --variant-sources
+SET_LINES="$(python3 "${ROOT}"/src/variant_sets.py)"
+VARIANT_SETS=()
+declare -A SET_SOURCES=()
+while IFS=$'\t' read -r variant_set set_sources; do
+    VARIANT_SETS+=("${variant_set}")
+    SET_SOURCES["${variant_set}"]="${set_sources}"
+done <<< "${SET_LINES}"
 for variant_set in "${VARIANT_SETS[@]}"; do
-    case "${variant_set}" in
-        lof)            VARIANT_SOURCES=(PTV ClinVar) ;;
-        gof)            VARIANT_SOURCES=(GoF) ;;
-        am)             VARIANT_SOURCES=(AM) ;;
-        ptv)            VARIANT_SOURCES=(PTV) ;;
-        clinvar)        VARIANT_SOURCES=(ClinVar) ;;
-        ptv_am)         VARIANT_SOURCES=(PTV AM) ;;
-        am_clinvar)     VARIANT_SOURCES=(AM ClinVar) ;;
-        ptv_clinvar_am) VARIANT_SOURCES=(PTV ClinVar AM) ;;
-    esac
+    read -ra VARIANT_SOURCES <<< "${SET_SOURCES[${variant_set}]}"
     # [snellius] main: carrier burden per cohort
     run_mamba biomed-api "${ROOT}"/src/meta_analysis.py --ancestry EUR \
         --studies "${UKB_EUR_STUDIES[@]}" "${AOU_EUR_STUDIES[@]}" \

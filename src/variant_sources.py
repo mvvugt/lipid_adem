@@ -176,6 +176,24 @@ def source_groups(sources: Sequence[str]) -> tuple[tuple[str, ...], ...]:
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+def group_names() -> tuple[str, ...]:
+    """Return the names of the groups to analyse, as aou-aggregate's.
+
+    Returns
+    -------
+    names : `tuple` [`str`, ...]
+        The groups of `analyse_sources`, joined by ``_``: the part after
+        ``<GENE>_`` of the AoU categories, e.g. ``"am_ptv"``.
+
+    Raises
+    ------
+    SourceError
+        If the constants break a rule.
+    """
+    return tuple("_".join(g) for g in source_groups(analyse_sources()))
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 def label_source(label: str) -> str:
     """Return the source name of a `source` label of the annotated list.
 

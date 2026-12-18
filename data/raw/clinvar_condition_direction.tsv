@@ -22,6 +22,7 @@ APOA1	Hypoalphalipoproteinemia, primary, 2	lowering
 APOA1	Hypoalphalipoproteinemia, primary, 2, intermediate	lowering
 APOA1	not provided	unknown
 APOB	APOB-related disorder	unknown
+APOB	Autosomal semidominant APOB-related disorders	unknown
 APOB	Cardiovascular phenotype	unknown
 APOB	Early-onset coronary artery disease	altered
 APOB	Familial hypercholesterolemia	altered
@@ -32,6 +33,7 @@ APOB	Hypercholesterolemia	altered
 APOB	Hypercholesterolemia, autosomal dominant, type B	altered
 APOB	Hypercholesterolemia, familial, 1	altered
 APOB	Hypobetalipoproteinemia	lowering
+APOB	Inborn errors of metabolism	unknown
 APOB	Isolated systolic hypertension	unknown
 APOB	Neutrophilia in presence of infection	unknown
 APOB	not provided	unknown
@@ -69,6 +71,7 @@ APOE	Sea-blue histiocyte syndrome	unknown
 CETP	Abnormal circulating lipid concentration	unknown
 CETP	CETP-related disorder	unknown
 CETP	Cholesterol-ester transfer protein deficiency	lowering
+CETP	Hereditary spastic paraplegia 52	unknown
 CETP	Hyperalphalipoproteinemia 1	lowering
 CETP	not provided	unknown
 HMGCR	Basal cell nevus syndrome 1	unknown
