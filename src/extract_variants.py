@@ -16,6 +16,10 @@ form, a second row holds the original form with ``ID`` = ``variant_id`` +
 `ORIG_SUFFIX`, so marvel also finds a genotype file that stores the site
 un-normalised (a third form gets ``_orig2``, and so on).
 
+An MNV in `Marvel.MNV_PROXIES` (UKB stores it as separate SNVs) is
+replaced by its proxy SNV: ``ID`` and site are the proxy's, and the MNV
+gets no row.
+
 Sites only (no samples or counts). Standard library and the project's
 `project_constants`, `variant_sources` and `genotype_sources`; the same
 file is used in lipid_adem, rv_gen and arrhythmarvel: change it in all
@@ -40,7 +44,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from genotype_sources import SELECTED_SOURCE
-from project_constants import File, Sources
+from project_constants import File, Marvel, Sources
 from variant_sources import SourceError, label_source, resolve_sources
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -221,6 +225,52 @@ def collect_sites(
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+def apply_mnv_proxies(
+    sites: dict[tuple[str, str], SiteGene], proxies: dict[str, str]
+) -> dict[tuple[str, str], SiteGene]:
+    """Replace MNVs that UKB stores as separate SNVs by a proxy SNV.
+
+    Parameters
+    ----------
+    sites : `dict` [`tuple` [`str`, `str`], `SiteGene`]
+        From `collect_sites`.
+    proxies : `dict` [`str`, `str`]
+        `Marvel.MNV_PROXIES`: normalised MNV ``variant_id`` -> proxy
+        ``chr:pos:a1:a2``.
+
+    Returns
+    -------
+    replaced : `dict` [`tuple` [`str`, `str`], `SiteGene`]
+        `sites` with the proxy (its ``ID`` too) in place of each MNV. The
+        original forms of the MNV are left out. A proxy that is in the
+        list itself stays one site. Replacements are logged; an MNV that
+        is not in the list is warned.
+
+    Raises
+    ------
+    ExtractListError
+        If a proxy is not ``chr:pos:a1:a2`` or not on the MNV's chromosome.
+    """
+    replaced = dict(sites)
+    for mnv, proxy in proxies.items():
+        parts = proxy.split(":")
+        if len(parts) != 4 or parts[0] != mnv.split(":")[0]:
+            raise ExtractListError(
+                f"proxy {proxy} of {mnv}: not chr:pos:a1:a2 on the same "
+                "chromosome"
+            )
+        genes = [gene for variant_id, gene in sites if variant_id == mnv]
+        if not genes:
+            _LOG.warning("MNV %s not in the list, no proxy applied", mnv)
+            continue
+        for gene in genes:
+            del replaced[(mnv, gene)]
+            replaced.setdefault((proxy, gene), SiteGene(Site(*parts)))
+        _LOG.info("MNV %s -> proxy %s (%s)", mnv, proxy, ", ".join(genes))
+    return replaced
+
+
+# ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # ROWS
 
 
@@ -361,12 +411,14 @@ def run(annotated: Path, output: Path) -> None:
     SourceError
         If `Sources.EXTRACT` breaks a rule or a source label is unknown.
     ExtractListError
-        If the list cannot be made (see `collect_sites`).
+        If the list cannot be made (see `collect_sites`) or a proxy is
+        wrong (see `apply_mnv_proxies`).
     """
     extract = resolve_sources(Sources.EXTRACT)
     _LOG.info("Sources.EXTRACT: %s (+ %s)", ", ".join(extract),
               SELECTED_SOURCE)
-    rows = extraction_rows(collect_sites(annotated, extract))
+    sites = collect_sites(annotated, extract)
+    rows = extraction_rows(apply_mnv_proxies(sites, Marvel.MNV_PROXIES))
     write_rows(rows, output)
 
 
