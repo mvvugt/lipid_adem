@@ -45,18 +45,43 @@ Output:
 
 ## [10] annotate_variants
 - first run: 2026-10-06 17:13:43
-- last run: 2026-12-07 21:28:24
-- commit: `8091d6c` (dirty)
+- last run: 2026-12-17 14:02:20
+- commit: `27eba81`
+
+Δ vs previous run (was `8091d6c` (dirty)):
+```diff
+@@ -1,7 +1,10 @@
+-[info]  2026-12-07 21:16:41 vep: /home/mvanvugt/projects/lipid_adem/data/temp/vep_varannot_gene_csq.tsv.gz exists, skipping (-f to redo)
+-[info]  2026-12-07 21:16:41 root: /home/mvanvugt/projects/lipid_adem; steps: clinvar vep annotate; sources: clinvar vep am gof
+-[info]  2026-12-07 21:16:41 gene list: /home/mvanvugt/projects/lipid_adem/data/raw/gene_list.txt
+-[info]  2026-12-07 21:16:44 clinvar: querying 8 genes
+-[info]  2026-12-07 21:28:10 clinvar: wrote /home/mvanvugt/projects/lipid_adem/data/raw/lipid_clinvar_variants.tsv.gz
+-[info]  2026-12-07 21:28:13 wrote /home/mvanvugt/projects/lipid_adem/config/annotation.toml: clinvar, vep, am, gof
+-[info]  2026-12-07 21:28:24 annotate: wrote /home/mvanvugt/projects/lipid_adem/data/processed/lipid_varannot_variants.*
++[info]  2026-12-17 13:43:26 root: /gpfs/home6/mvanvugt/projects/lipid_adem; steps: clinvar vep annotate select; sources: clinvar vep am gof
++[info]  2026-12-17 13:43:26 gene list: /gpfs/home6/mvanvugt/projects/lipid_adem/data/raw/gene_list.txt
++[info]  2026-12-17 13:43:31 clinvar: querying 9 genes
++[info]  2026-12-17 13:56:59 clinvar: wrote /gpfs/home6/mvanvugt/projects/lipid_adem/data/raw/lipid_clinvar_variants.tsv.gz
++[info]  2026-12-17 13:57:00 vep: submitting vep_extract.sh and waiting for it
++[info]  2026-12-17 14:02:00 vep: wrote /gpfs/home6/mvanvugt/projects/lipid_adem/data/temp/vep_varannot_gene_csq.tsv.gz
++[info]  2026-12-17 14:02:06 wrote /gpfs/home6/mvanvugt/projects/lipid_adem/config/annotation.toml: clinvar, vep, am, gof
++[info]  2026-12-17 14:02:16 annotate: wrote /gpfs/home6/mvanvugt/projects/lipid_adem/data/processed/lipid_varannot_variants.*
++[info]  2026-12-17 14:02:20 select: 3 rows appended to /gpfs/home6/mvanvugt/projects/lipid_adem/data/processed/lipid_varannot_variants.tsv.gz
++[info]  2026-12-17 14:02:20 select: appended to /gpfs/home6/mvanvugt/projects/lipid_adem/data/processed/lipid_varannot_variants.tsv.gz
+```
 
 Output:
 ```text
-[info]  2026-12-07 21:16:41 vep: /home/mvanvugt/projects/lipid_adem/data/temp/vep_varannot_gene_csq.tsv.gz exists, skipping (-f to redo)
-[info]  2026-12-07 21:16:41 root: /home/mvanvugt/projects/lipid_adem; steps: clinvar vep annotate; sources: clinvar vep am gof
-[info]  2026-12-07 21:16:41 gene list: /home/mvanvugt/projects/lipid_adem/data/raw/gene_list.txt
-[info]  2026-12-07 21:16:44 clinvar: querying 8 genes
-[info]  2026-12-07 21:28:10 clinvar: wrote /home/mvanvugt/projects/lipid_adem/data/raw/lipid_clinvar_variants.tsv.gz
-[info]  2026-12-07 21:28:13 wrote /home/mvanvugt/projects/lipid_adem/config/annotation.toml: clinvar, vep, am, gof
-[info]  2026-12-07 21:28:24 annotate: wrote /home/mvanvugt/projects/lipid_adem/data/processed/lipid_varannot_variants.*
+[info]  2026-12-17 13:43:26 root: /gpfs/home6/mvanvugt/projects/lipid_adem; steps: clinvar vep annotate select; sources: clinvar vep am gof
+[info]  2026-12-17 13:43:26 gene list: /gpfs/home6/mvanvugt/projects/lipid_adem/data/raw/gene_list.txt
+[info]  2026-12-17 13:43:31 clinvar: querying 9 genes
+[info]  2026-12-17 13:56:59 clinvar: wrote /gpfs/home6/mvanvugt/projects/lipid_adem/data/raw/lipid_clinvar_variants.tsv.gz
+[info]  2026-12-17 13:57:00 vep: submitting vep_extract.sh and waiting for it
+[info]  2026-12-17 14:02:00 vep: wrote /gpfs/home6/mvanvugt/projects/lipid_adem/data/temp/vep_varannot_gene_csq.tsv.gz
+[info]  2026-12-17 14:02:06 wrote /gpfs/home6/mvanvugt/projects/lipid_adem/config/annotation.toml: clinvar, vep, am, gof
+[info]  2026-12-17 14:02:16 annotate: wrote /gpfs/home6/mvanvugt/projects/lipid_adem/data/processed/lipid_varannot_variants.*
+[info]  2026-12-17 14:02:20 select: 3 rows appended to /gpfs/home6/mvanvugt/projects/lipid_adem/data/processed/lipid_varannot_variants.tsv.gz
+[info]  2026-12-17 14:02:20 select: appended to /gpfs/home6/mvanvugt/projects/lipid_adem/data/processed/lipid_varannot_variants.tsv.gz
 
 ```
 
@@ -195,34 +220,38 @@ Output:
 
 ## [10] slurm_script
 - first run: 2026-10-21 11:53:26
-- last run: 2026-10-21 11:53:26
-- commit: `e9443d3` (dirty)
+- last run: 2026-12-17 14:01:38
+- commit: `27eba81`
 
 Output:
 ```text
-[info]  2026-10-21 11:38:22 using root directory: /home/mvanvugt/projects/lipid_adem
-[info]  2026-10-21 11:38:22 VCF directory: /projects/0/aus20644/data/ukbiobank/genetics/b38/lof, pattern: chr{chrom}_merged_vep.vcf.gz
-[info]  2026-10-21 11:38:22 gene list: /home/mvanvugt/projects/lipid_adem/data/raw/gene_list.txt
-[info]  2026-10-21 11:38:22 working directory (temporary): /scratch-local/mvanvugt.28412845/tmp.rj01qmYBde/task_1
-[info]  2026-10-21 11:38:22 results will be moved to on success: /home/mvanvugt/projects/lipid_adem/data/temp
-[info]  2026-10-21 11:38:22 bcftools 1.18
-[info]  2026-10-21 11:38:22 8 genes in /home/mvanvugt/projects/lipid_adem/data/raw/gene_list.txt
-[info]  2026-10-21 11:38:22 /projects/0/aus20644/data/ukbiobank/genetics/b38/lof/chr16_merged_vep.vcf.gz: 377567 samples
-[info]  2026-10-21 11:39:51 CETP (ENSG00000087237, chr16:56961980-56983663): 6848 rows
-[info]  2026-10-21 11:39:52 /projects/0/aus20644/data/ukbiobank/genetics/b38/lof/chr5_merged_vep.vcf.gz: 377567 samples
-[info]  2026-10-21 11:41:35 HMGCR (ENSG00000113161, chr5:75342606-75360339): 20751 rows
-[info]  2026-10-21 11:41:44 /projects/0/aus20644/data/ukbiobank/genetics/b38/lof/chr7_merged_vep.vcf.gz: 377567 samples
-[info]  2026-10-21 11:44:10 NPC1L1 (ENSG00000015520, chr7:44513450-44541259): 9909 rows
-[info]  2026-10-21 11:44:10 /projects/0/aus20644/data/ukbiobank/genetics/b38/lof/chr1_merged_vep.vcf.gz: 377567 samples
-[info]  2026-10-21 11:45:43 PCSK9 (ENSG00000169174, chr1:55039838-55063581): 15046 rows
-[info]  2026-10-21 11:46:33 ANGPTL3 (ENSG00000132855, chr1:62597567-62604814): 2406 rows
-[info]  2026-10-21 11:46:34 /projects/0/aus20644/data/ukbiobank/genetics/b38/lof/chr22_merged_vep.vcf.gz: 377567 samples
-[info]  2026-10-21 11:47:17 PPARA (ENSG00000186951, chr22:46198384-46235377): 2982 rows
-[info]  2026-10-21 11:47:18 /projects/0/aus20644/data/ukbiobank/genetics/b38/lof/chr11_merged_vep.vcf.gz: 377567 samples
-[info]  2026-10-21 11:47:50 APOA1 (ENSG00000118137, chr11:116834677-116842065): 2805 rows
-[info]  2026-10-21 11:47:51 /projects/0/aus20644/data/ukbiobank/genetics/b38/lof/chr2_merged_vep.vcf.gz: 377567 samples
-[info]  2026-10-21 11:53:24 APOB (ENSG00000084674, chr2:21001305-21044075): 18416 rows
-[info]  2026-10-21 11:53:26 8 genes written to /scratch-local/mvanvugt.28412845/tmp.rj01qmYBde/task_1/vep_lipid_gene_csq.tsv.gz
+[info]  2026-12-17 13:57:13 using mamba env var_annot: /home/mvanvugt/mambaforge/envs/var_annot
+[info]  2026-12-17 13:57:13 using root directory: /gpfs/home6/mvanvugt/projects/lipid_adem
+[info]  2026-12-17 13:57:13 VCF directory: /gpfs/work2/0/aus20644/data/ukbiobank/genetics/b38/lof, pattern: chr{chrom}_merged_vep.vcf.gz
+[info]  2026-12-17 13:57:13 gene list: /gpfs/home6/mvanvugt/projects/lipid_adem/data/raw/gene_list.txt, flank: 10000 bp
+[info]  2026-12-17 13:57:13 genes extracted at once: 16
+[info]  2026-12-17 13:57:13 working directory (temporary): /scratch-local/mvanvugt.30690336/tmp.CwyagWF8bV/task_1
+[info]  2026-12-17 13:57:13 results will be moved to on success: /gpfs/home6/mvanvugt/projects/lipid_adem/data/temp/vep_varannot_gene_csq.tsv.gz
+[info]  2026-12-17 13:57:13 bcftools 1.25
+[info]  2026-12-17 13:57:13 9 genes in /gpfs/home6/mvanvugt/projects/lipid_adem/data/raw/gene_list.txt
+[info]  2026-12-17 13:57:14 /gpfs/work2/0/aus20644/data/ukbiobank/genetics/b38/lof/chr16_merged_vep.vcf.gz: 377567 samples
+[info]  2026-12-17 13:57:15 /gpfs/work2/0/aus20644/data/ukbiobank/genetics/b38/lof/chr5_merged_vep.vcf.gz: 377567 samples
+[info]  2026-12-17 13:57:16 /gpfs/work2/0/aus20644/data/ukbiobank/genetics/b38/lof/chr7_merged_vep.vcf.gz: 377567 samples
+[info]  2026-12-17 13:57:17 /gpfs/work2/0/aus20644/data/ukbiobank/genetics/b38/lof/chr1_merged_vep.vcf.gz: 377567 samples
+[info]  2026-12-17 13:57:18 /gpfs/work2/0/aus20644/data/ukbiobank/genetics/b38/lof/chr22_merged_vep.vcf.gz: 377567 samples
+[info]  2026-12-17 13:57:19 /gpfs/work2/0/aus20644/data/ukbiobank/genetics/b38/lof/chr11_merged_vep.vcf.gz: 377567 samples
+[info]  2026-12-17 13:57:20 /gpfs/work2/0/aus20644/data/ukbiobank/genetics/b38/lof/chr2_merged_vep.vcf.gz: 377567 samples
+[info]  2026-12-17 13:57:21 /gpfs/work2/0/aus20644/data/ukbiobank/genetics/b38/lof/chr19_merged_vep.vcf.gz: 377567 samples
+[info]  2026-12-17 14:01:34 CETP (Gene=ENSG00000087237, chr16:56951980-56993663): 7216 rows
+[info]  2026-12-17 14:01:35 HMGCR (Gene=ENSG00000113161, chr5:75332606-75370339): 25037 rows
+[info]  2026-12-17 14:01:35 NPC1L1 (Gene=ENSG00000015520, chr7:44503450-44551259): 10182 rows
+[info]  2026-12-17 14:01:35 PCSK9 (Gene=ENSG00000169174, chr1:55029838-55073581): 16547 rows
+[info]  2026-12-17 14:01:36 ANGPTL3 (Gene=ENSG00000132855, chr1:62587567-62614814): 2603 rows
+[info]  2026-12-17 14:01:36 PPARA (Gene=ENSG00000186951, chr22:46188384-46245377): 3556 rows
+[info]  2026-12-17 14:01:36 APOA1 (Gene=ENSG00000118137, chr11:116824677-116852065): 3735 rows
+[info]  2026-12-17 14:01:36 APOB (Gene=ENSG00000084674, chr2:20991305-21054075): 18416 rows
+[info]  2026-12-17 14:01:37 APOE (Gene=ENSG00000130203, chr19:44893787-44919396): 6030 rows
+[info]  2026-12-17 14:01:38 9 genes written to /scratch-local/mvanvugt.30690336/tmp.CwyagWF8bV/task_1/vep_varannot_gene_csq.tsv.gz
 
 ```
 
@@ -1410,54 +1439,58 @@ Output:
 
 ```
 
-## [10] var_annot_run (`/home/mvanvugt/mambaforge/envs/var_annot/bin/var-annot run --config /home/mvanvugt/projects/lipid_adem/config/annotation.toml --root /home/mvanvugt/projects/lipid_adem --force`)
+## [10] var_annot_run (`/home/mvanvugt/mambaforge/envs/var_annot/bin/var-annot run --config /gpfs/home6/mvanvugt/projects/lipid_adem/config/annotation.toml --root /gpfs/home6/mvanvugt/projects/lipid_adem --force`)
 - first run: 2026-12-07 21:28:23
-- last run: 2026-12-07 21:28:23
-- commit: `8091d6c` (dirty)
+- last run: 2026-12-17 14:02:16
+- commit: `27eba81`
 
 Output:
 ```text
-[info]  2026-12-07 21:28:17 config: /home/mvanvugt/projects/lipid_adem/config/annotation.toml
-[warn]  2026-12-07 21:28:17 ClinVar: classification_column = rcv_classification without a condition filter (condition_prefilter or outcome_patterns) keeps a variant if any one condition record is P/LP; consider ac_classification
-[info]  2026-12-07 21:28:17 Reading ClinVar export /home/mvanvugt/projects/lipid_adem/config/../data/raw/lipid_clinvar_variants.tsv.gz
-[info]  2026-12-07 21:28:18 ClinVar: 354968 rows read, 15152 kept after classification and condition filters
-[info]  2026-12-07 21:28:18 ClinVar APOA1: 174 rows dropped (aggregate_excluded)
-[info]  2026-12-07 21:28:18 ClinVar APOB: 190 rows dropped (aggregate_excluded)
-[info]  2026-12-07 21:28:18 ClinVar CETP: 12 rows dropped (aggregate_excluded)
-[info]  2026-12-07 21:28:18 ClinVar HMGCR: 12 rows dropped (aggregate_excluded)
-[info]  2026-12-07 21:28:18 ClinVar PCSK9: 588 rows dropped (aggregate_excluded)
-[info]  2026-12-07 21:28:18 ClinVar: review stars from rcv_review_status
-[warn]  2026-12-07 21:28:19 ClinVar: 67 kept rows are 'Conflicting classifications of pathogenicity' overall with a 0-star condition record (rcv_review_status); set min_review_stars = 1 to drop them
-[info]  2026-12-07 21:28:19 ClinVar: 2044 rows, 400 unique variants
-[info]  2026-12-07 21:28:19 Reading VEP TSV /gpfs/home6/mvanvugt/projects/lipid_adem/data/temp/vep_varannot_gene_csq.tsv.gz
-[info]  2026-12-07 21:28:19 VEP: 79163 variant x transcript rows read
-[info]  2026-12-07 21:28:19 VEP: 16068 rows pass transcript rule canonical
-[info]  2026-12-07 21:28:19 VEP set PTV: 527 rows
-[info]  2026-12-07 21:28:19 Reading AlphaMissense /gpfs/work2/0/aus20644/data/resources/annotations/AlphaMissense_hg38.sorted.tsv.bgz
-[info]  2026-12-07 21:28:19 AM CETP: 439 sites kept (UniProt P11597)
-[info]  2026-12-07 21:28:19 AM HMGCR: 2623 sites kept (UniProt P04035)
-[info]  2026-12-07 21:28:19 AM NPC1L1: 2507 sites kept (UniProt Q9UHC9)
-[info]  2026-12-07 21:28:19 AM PCSK9: 737 sites kept (UniProt Q8NBP7)
-[info]  2026-12-07 21:28:19 AM ANGPTL3: 493 sites kept (UniProt Q9Y5C1)
-[info]  2026-12-07 21:28:19 AM PPARA: 1543 sites kept (UniProt Q07869)
-[info]  2026-12-07 21:28:19 AM APOA1: 536 sites kept (UniProt P02647)
-[info]  2026-12-07 21:28:20 AM APOB: 2952 sites kept (UniProt P04114)
-[info]  2026-12-07 21:28:20 AM: 11830 rows (likely_pathogenic)
-[info]  2026-12-07 21:28:20 Reading GoFcards /gpfs/work2/0/aus20644/data/resources/annotations/gofcards_hg38.tsv.bgz
-[info]  2026-12-07 21:28:20 GoF CETP: 1 reports
-[info]  2026-12-07 21:28:20 GoF HMGCR: 0 reports
-[info]  2026-12-07 21:28:20 GoF NPC1L1: 0 reports
-[info]  2026-12-07 21:28:20 GoF PCSK9: 46 reports
-[info]  2026-12-07 21:28:20 GoF ANGPTL3: 0 reports
-[info]  2026-12-07 21:28:20 GoF PPARA: 0 reports
-[info]  2026-12-07 21:28:20 GoF APOA1: 1 reports
-[info]  2026-12-07 21:28:20 GoF APOB: 0 reports
-[info]  2026-12-07 21:28:20 GoF: 48 rows
-[info]  2026-12-07 21:28:20 normalisation: unchanged=2044
-[info]  2026-12-07 21:28:20 normalisation: normalised=18 unchanged=509
-[info]  2026-12-07 21:28:22 normalisation: unchanged=11830
-[info]  2026-12-07 21:28:22 normalisation: unchanged=48
-[info]  2026-12-07 21:28:23 Wrote 14449 rows to /home/mvanvugt/projects/lipid_adem/config/../data/processed/lipid_varannot_variants.tsv.gz
+[info]  2026-12-17 14:02:10 config: /gpfs/home6/mvanvugt/projects/lipid_adem/config/annotation.toml
+[warn]  2026-12-17 14:02:10 ClinVar: classification_column = rcv_classification without a condition filter (condition_prefilter or outcome_patterns) keeps a variant if any one condition record is P/LP; consider ac_classification
+[info]  2026-12-17 14:02:10 Reading ClinVar export /gpfs/home6/mvanvugt/projects/lipid_adem/config/../data/raw/lipid_clinvar_variants.tsv.gz
+[info]  2026-12-17 14:02:11 ClinVar: 363673 rows read, 17206 kept after classification and condition filters
+[info]  2026-12-17 14:02:11 ClinVar APOA1: 174 rows dropped (aggregate_excluded)
+[info]  2026-12-17 14:02:11 ClinVar APOB: 190 rows dropped (aggregate_excluded)
+[info]  2026-12-17 14:02:11 ClinVar APOE: 88 rows dropped (aggregate_excluded)
+[info]  2026-12-17 14:02:11 ClinVar CETP: 12 rows dropped (aggregate_excluded)
+[info]  2026-12-17 14:02:11 ClinVar HMGCR: 12 rows dropped (aggregate_excluded)
+[info]  2026-12-17 14:02:11 ClinVar PCSK9: 588 rows dropped (aggregate_excluded)
+[info]  2026-12-17 14:02:11 ClinVar: review stars from rcv_review_status
+[info]  2026-12-17 14:02:12 ClinVar APOE: 4 rows dropped (ref_equals_alt)
+[warn]  2026-12-17 14:02:12 ClinVar: 91 kept rows are 'Conflicting classifications of pathogenicity' overall with a 0-star condition record (rcv_review_status); set min_review_stars = 1 to drop them
+[info]  2026-12-17 14:02:12 ClinVar: 2232 rows, 437 unique variants
+[info]  2026-12-17 14:02:12 Reading VEP TSV /gpfs/home6/mvanvugt/projects/lipid_adem/data/temp/vep_varannot_gene_csq.tsv.gz
+[info]  2026-12-17 14:02:12 VEP: 93322 variant x transcript rows read
+[info]  2026-12-17 14:02:12 VEP: 18492 rows pass transcript rule canonical
+[info]  2026-12-17 14:02:12 VEP set PTV: 534 rows
+[info]  2026-12-17 14:02:12 Reading AlphaMissense /gpfs/work2/0/aus20644/data/resources/annotations/AlphaMissense_hg38.sorted.tsv.bgz
+[info]  2026-12-17 14:02:12 AM CETP: 439 sites kept (UniProt P11597)
+[info]  2026-12-17 14:02:12 AM HMGCR: 2623 sites kept (UniProt P04035)
+[info]  2026-12-17 14:02:12 AM NPC1L1: 2507 sites kept (UniProt Q9UHC9)
+[info]  2026-12-17 14:02:12 AM PCSK9: 737 sites kept (UniProt Q8NBP7)
+[info]  2026-12-17 14:02:12 AM ANGPTL3: 493 sites kept (UniProt Q9Y5C1)
+[info]  2026-12-17 14:02:12 AM PPARA: 1543 sites kept (UniProt Q07869)
+[info]  2026-12-17 14:02:12 AM APOA1: 536 sites kept (UniProt P02647)
+[info]  2026-12-17 14:02:13 AM APOB: 2952 sites kept (UniProt P04114)
+[info]  2026-12-17 14:02:13 AM APOE: 287 sites kept (UniProt P02649)
+[info]  2026-12-17 14:02:13 AM: 12117 rows (likely_pathogenic)
+[info]  2026-12-17 14:02:13 Reading GoFcards /gpfs/work2/0/aus20644/data/resources/annotations/gofcards_hg38.tsv.bgz
+[info]  2026-12-17 14:02:13 GoF CETP: 1 reports
+[info]  2026-12-17 14:02:13 GoF HMGCR: 0 reports
+[info]  2026-12-17 14:02:13 GoF NPC1L1: 0 reports
+[info]  2026-12-17 14:02:13 GoF PCSK9: 46 reports
+[info]  2026-12-17 14:02:13 GoF ANGPTL3: 0 reports
+[info]  2026-12-17 14:02:13 GoF PPARA: 0 reports
+[info]  2026-12-17 14:02:13 GoF APOA1: 1 reports
+[info]  2026-12-17 14:02:13 GoF APOB: 0 reports
+[info]  2026-12-17 14:02:13 GoF APOE: 0 reports
+[info]  2026-12-17 14:02:13 GoF: 48 rows
+[info]  2026-12-17 14:02:13 normalisation: unchanged=2232
+[info]  2026-12-17 14:02:13 normalisation: normalised=18 unchanged=516
+[info]  2026-12-17 14:02:15 normalisation: unchanged=12117
+[info]  2026-12-17 14:02:15 normalisation: unchanged=48
+[info]  2026-12-17 14:02:16 Wrote 14931 rows to /gpfs/home6/mvanvugt/projects/lipid_adem/config/../data/processed/lipid_varannot_variants.tsv.gz
 
 ```
 
